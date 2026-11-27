@@ -87,7 +87,7 @@ function toast(msg) {
 }
 function confetti() {
   const css = getComputedStyle(document.documentElement);
-  const colors = ['--butter', '--mint', '--periwinkle', '--pink'].map(v => css.getPropertyValue(v).trim());
+  const colors = ['--butter', '--mint', '--sky', '--peach'].map(v => css.getPropertyValue(v).trim());
   for (let i = 0; i < 22; i++) {
     const s = document.createElement('span');
     s.className = 'confetti';
