@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>快樂學程式｜Python、SQL 與命令提示字元</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='20' fill='%23C7D2FE'/%3E%3Cpath d='M25 22l-9 10 9 10M39 22l9 10-9 10' fill='none' stroke='%233F37C9' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="blobs" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="回首頁">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" style="color:var(--periwinkle-deep)"><path d="M12 9l-7 7 7 7M20 9l7 7-7 7"/></svg></span>
+      <span class="brand-name">快樂學程式</span>
+    </a>
+    <nav class="course-tabs" aria-label="課程">
+      <a href="#/python" data-course="python">Python</a>
+      <a href="#/sql" data-course="sql">SQL</a>
+      <a href="#/cmd" data-course="cmd">命令提示字元</a>
+    </nav>
+    <button class="user-chip" id="userChip" type="button" hidden>
+      <span class="user-name" id="userName"></span>
+      <span class="user-xp" id="userXp"></span>
+    </button>
+  </header>
+
+  <main id="app" class="app"></main>
+
+  <!-- 歡迎／登入視窗 -->
+  <dialog id="welcome" class="modal">
+    <div class="modal-body" id="welcomeBody"></div>
+  </dialog>
+
+  <!-- 個人資料視窗 -->
+  <dialog id="profile" class="modal">
+    <div class="modal-body" id="profileBody"></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="syncBadge" class="sync-badge" title="存檔狀態"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

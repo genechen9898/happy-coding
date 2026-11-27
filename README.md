@@ -1,0 +1,120 @@
+# 快樂學程式：Python、SQL 與命令提示字元
+
+在瀏覽器裡就能學 Python（8 章 45 關）和 SQL（9 章 47 關）的互動課程網站。
+
+- 進站先輸入名字，系統發一組專屬 ID（例如 `QWSB-97PN-P4MU`）
+- 紀錄不見、換電腦或換瀏覽器時，輸入 ID 就能找回進度
+- Python 用 [Pyodide](https://pyodide.org) 在瀏覽器執行，支援 numpy、pandas、matplotlib、BeautifulSoup
+- SQL 用 [sql.js](https://sql.js.org)（SQLite）在瀏覽器執行
+- 每關自動批改，常見錯誤（忘了冒號、`= NULL`、WHERE 與 HAVING 混用…）會給專屬提示
+- 命令提示字元（cmd）用網頁裡的模擬終端機練習：虛擬資料夾與檔案、`>`／`>>` 重新導向、`|` 管線、`%變數%`、萬用字元；打錯或刪錯按「重設」就復原，不會動到真的電腦
+- 每關都有實線框的「語法速查」表（語法／意思／範例），SQL 關卡會列出用到的資料表，Python 關卡會列出用到的 CSV 檔和測試輸入
+- 手打練習：範例可以「跟著打一次」（逐字顯示對錯，打對才能執行），編輯器與終端機都不能貼上
+- 經驗值、等級、連續學習天數、23 個章節徽章
+
+純靜態網站，不需要編譯，直接放上 GitHub Pages 即可。
+
+## 檔案結構
+
+```
+index.html              頁面骨架
+css/style.css           樣式
+js/app.js               畫面、路由、登入流程、過關與徽章
+js/storage.js           存檔：瀏覽器 localStorage + Firebase Firestore
+js/firebase-config.js   ← 貼上你的 Firebase 設定
+js/runners.js           執行與批改（Python / SQL）
+js/cmd-shell.js         模擬的命令提示字元（虛擬檔案系統與指令）
+js/py-worker.js         在背景執行 Python，無限迴圈 10 秒自動中斷
+js/courses/python.js    Python 課程內容與練習資料
+js/courses/sql.js       SQL 課程內容與練習資料庫
+js/courses/cmd.js       命令提示字元課程
+js/courses/syntax.js    Python 與 SQL 每關的語法速查表
+firestore.rules         Firestore 安全規則
+```
+
+## 存檔方式
+
+| 狀態 | 紀錄存在哪 | 用 ID 恢復 |
+| --- | --- | --- |
+| `firebase-config.js` 是 `null`（預設） | 只存在這台裝置的瀏覽器 | 只能在同一個瀏覽器恢復 |
+| 填好 Firebase 設定 | 瀏覽器 + 雲端 Firestore | 任何裝置都能恢復 |
+
+每次操作會先存進瀏覽器，再於 1.2 秒後合併寫入雲端，離線時也不會遺失。
+
+## 一、啟用雲端存檔（Firebase Firestore，免費）
+
+1. 到 <https://console.firebase.google.com>，用 Google 帳號登入，按「新增專案」，名稱隨意（例如 `happy-coding`），Google Analytics 可以關閉。
+2. 左側選單「建構」→「Firestore Database」→「建立資料庫」：
+   - 位置選 `asia-east1`（台灣）
+   - 選「以正式版模式啟動」
+3. 進入 Firestore 的「規則」分頁，把本專案 `firestore.rules` 的內容整份貼上，按「發布」。
+4. 回到「專案總覽」，按網頁圖示 `</>` 新增網頁應用程式（不用勾 Hosting），複製畫面上的 `firebaseConfig`。
+5. 打開 `js/firebase-config.js`，把 `export const firebaseConfig = null;` 改成你複製的設定：
+
+   ```js
+   export const firebaseConfig = {
+     apiKey: "...",
+     authDomain: "...",
+     projectId: "...",
+     storageBucket: "...",
+     messagingSenderId: "...",
+     appId: "...",
+   };
+   ```
+
+6. 重新整理網站，右下角顯示「☁️ 已存到雲端」就成功了。
+
+> `apiKey` 放在前端是正常的，Firebase 的設計就是如此；真正保護資料的是 `firestore.rules`。
+
+### 免費額度（Spark 方案）
+
+每天 5 萬次讀取、2 萬次寫入、1 GiB 儲存空間。一位學員一天大約 30～100 次寫入，數百人同時使用都在免費範圍內，而且超過額度只會暫停，不會自動收費。
+
+### 安全性說明
+
+- ID 有 12 個字元、約 60 位元的隨機性，猜不到別人的 ID
+- 規則禁止列出所有學員、禁止刪除，也限制只能寫入課程相關欄位
+- 這是「知道 ID 就能存取」的設計，適合學習紀錄；請提醒學員不要把 ID 公開分享
+
+## 二、部署到 GitHub Pages
+
+1. 在 GitHub 建立新的 repository（例如 `happy-coding`），設為 Public。
+2. 把這個資料夾的所有檔案上傳（網頁上直接拖曳，或用 git）：
+
+   ```powershell
+   git init
+   git add .
+   git commit -m "快樂學程式網站"
+   git branch -M main
+   git remote add origin https://github.com/你的帳號/happy-coding.git
+   git push -u origin main
+   ```
+
+3. repository 的 Settings → Pages → Source 選「Deploy from a branch」，Branch 選 `main`、資料夾 `/ (root)`，按 Save。
+4. 約 1 分鐘後，網址會是 `https://你的帳號.github.io/happy-coding/`。
+
+## 本機預覽
+
+網站使用 ES modules 和 Web Worker，不能直接雙擊 `index.html` 開啟，要用本機伺服器：
+
+```powershell
+python -m http.server 8123
+```
+
+然後打開 <http://localhost:8123>。
+
+## 修改課程內容
+
+課程都在 `js/courses/`，每關是一個物件：
+
+- `explain`：說明（HTML）
+- `example`：範例程式
+- `task`：挑戰題目；含 `<span class="boss">` 的是 Boss 關，經驗值加倍
+- `starter`：編輯器的起始程式
+- `solution`：標準答案，系統執行它來產生「預期輸出」，不用另外手寫答案
+- `cases`（Python）：每組是一次執行時 `input()` 依序得到的值
+- `check`（SQL）：異動資料或建表的關卡，執行完再用這段查詢比對結果
+- `checks`：規定一定要（或不准）用到的語法，例如 `{ re: 'sep\\s*=', msg: '要用 sep' }`
+- `type: 'quiz'` + `questions`：選擇題關卡
+- `syntax`：語法速查表，每列 `[語法, 意思, 範例]`；Python／SQL 寫在 `js/courses/syntax.js`，cmd 直接寫在關卡裡
+- cmd 關卡另有 `setup(sh)`（開始前先準備檔案或切換目錄）、`goal(sh)`（每打一個指令就檢查是否過關）、`solution`（指令陣列，用來自動測試）
