@@ -1,4 +1,4 @@
-// SQL 課程：9 章、47 關（SQLite）
+// SQL 課程：9 章、54 關（SQLite）
 // 每次執行都從全新的練習資料庫開始。
 // 比對方式：學員最後一個查詢結果 vs 標準答案最後一個查詢結果（只比對值，不比欄名）。
 // 有 check 的關卡（異動、建表）：先跑學員 SQL，再跑 check 查詢，比對 check 的結果。
@@ -40,13 +40,15 @@ CREATE TABLE messages (id INTEGER PRIMARY KEY, content TEXT);
 INSERT INTO messages VALUES (1,'  Hello SQL  '),(2,'python is fun'),(3,'Data_Science'),(4,'I love sql');
 CREATE TABLE wallets (name TEXT PRIMARY KEY, coins INTEGER);
 INSERT INTO wallets VALUES ('小明',100),('小華',50);
+CREATE TABLE honor_roll (student_id INTEGER, course_id INTEGER, score INTEGER);
+CREATE INDEX idx_students_city ON students(city);
 `;
 
 export const sqlCourse = {
   id: 'sql',
   name: 'SQL',
   runner: 'sql',
-  intro: '用 SQLite 練習，不需要安裝伺服器，從查詢一路學到視窗函數。',
+  intro: '用 SQLite 練習，不需要安裝伺服器，從查詢一路學到視窗函數、累積百分比和中位數。',
   chapters: [
     {
       no: 1, title: '認識資料庫', scene: '圖書館導覽', badge: { icon: '📚', name: '圖書館員' },
@@ -157,7 +159,7 @@ SELECT title AS 課程名稱 FROM courses;`,
         },
         {
           no: '2-9', title: '排序與分頁',
-          explain: `<ul><li><code>ORDER BY 欄 ASC</code> 小到大（預設）、<code>DESC</code> 大到小</li><li>多欄排序：先依第一欄，相同再依第二欄</li><li><code>LIMIT n</code> 只取 n 筆，<code>OFFSET m</code> 跳過前 m 筆，常用來分頁</li></ul>`,
+          explain: `<ul><li><code>ORDER BY 欄 ASC</code> 小到大（預設）、<code>DESC</code> 大到小</li><li>多欄排序：先依第一欄，相同再依第二欄</li><li><code>LIMIT n</code> 只取 n 筆，<code>OFFSET m</code> 跳過前 m 筆，常用來分頁</li></ul><p>小知識：SQL Server 用 <code>SELECT TOP 3 ...</code>，意思和 <code>LIMIT 3</code> 一樣。</p>`,
           example: r`SELECT name, birth FROM students ORDER BY birth DESC LIMIT 3;`,
           task: `<p><span class="boss">小 Boss：</span>成績排行榜第 2 頁（每頁 3 筆）：排除 NULL，依 score 由高到低、同分依 student_id 由小到大，取第 4～6 名。列出 student_id、course_id、score。</p>`,
           solution: r`SELECT student_id, course_id, score FROM scores WHERE score IS NOT NULL ORDER BY score DESC, student_id ASC LIMIT 3 OFFSET 3;`,
@@ -284,6 +286,54 @@ SELECT name FROM tp;`,
 SELECT s.name, ROUND(a.avg, 1) FROM avg_score a JOIN students s ON s.id = a.student_id ORDER BY a.avg DESC;`,
           checks: [{ re: r`WITH`, msg: '用 WITH 建立 CTE' }],
         },
+        {
+          no: '4-8', title: 'EXISTS 與 NOT EXISTS',
+          explain: `<p><code>EXISTS (子查詢)</code> 問的是「子查詢<b>有沒有</b>找到資料」：只要找到一列就成立，不在乎找到幾列、找到什麼。</p>
+<p>子查詢裡可以用到外面那張表的欄位（例如 <code>s.id</code>），所以會對每位學生各問一次：</p>
+<pre class="code">SELECT name FROM students s
+WHERE EXISTS (SELECT 1 FROM scores sc WHERE sc.student_id = s.id AND sc.score &gt;= 90);</pre>
+<p><code>NOT EXISTS</code> 剛好相反：子查詢<b>一列都找不到</b>才成立，很適合找「沒有…的人」。</p>`,
+          syntax: [
+            ['EXISTS (子查詢)', '子查詢有找到任何一列就成立', 'WHERE EXISTS (SELECT 1 FROM scores ...)'],
+            ['NOT EXISTS (子查詢)', '子查詢一列都找不到才成立', 'WHERE NOT EXISTS (SELECT 1 ...)'],
+            ['SELECT 1', '只關心「有沒有」時，SELECT 什麼都可以，習慣寫 1', 'SELECT 1 FROM scores WHERE ...'],
+          ],
+          concept: [
+            { q: 'EXISTS (子查詢) 什麼時候會成立？', options: ['子查詢找到至少一列', '子查詢的結果大於 0', '子查詢找到剛好一列', '子查詢沒有錯誤'], answer: 0, why: 'EXISTS 只問「有沒有」，找到一列就成立。' },
+            { q: '想找出「沒有修統計學的學生」，最適合用哪一個？', options: ['EXISTS', 'NOT EXISTS', 'DISTINCT', 'HAVING'], answer: 1, why: '「沒有…」就是子查詢一列都找不到，用 NOT EXISTS。' },
+          ],
+          example: r`SELECT name FROM students s
+WHERE EXISTS (SELECT 1 FROM scores sc WHERE sc.student_id = s.id AND sc.score >= 90);`,
+          task: `<p>找出<b>沒有修統計學</b>（course_id = 3）的學生姓名（用 <code>NOT EXISTS</code>）。</p>`,
+          solution: r`SELECT name FROM students s
+WHERE NOT EXISTS (SELECT 1 FROM scores sc WHERE sc.student_id = s.id AND sc.course_id = 3);`,
+          checks: [{ re: r`NOT\s+EXISTS`, msg: '用 NOT EXISTS' }],
+          hint: '照著範例寫，把 EXISTS 改成 NOT EXISTS，條件改成 sc.course_id = 3。',
+        },
+        {
+          no: '4-9', title: '內嵌視觀表（FROM 子查詢）',
+          explain: `<p>子查詢也可以放在 <code>FROM</code> 後面，當成一張<b>臨時的表</b>來用，這叫做「內嵌視觀表」（inline view）。</p>
+<pre class="code">SELECT city, n
+FROM (SELECT city, COUNT(*) AS n FROM students GROUP BY city) AS t
+WHERE n &gt;= 2;</pre>
+<p>讀的順序是<b>由內往外</b>：先算括號裡的「每個城市幾個人」，再從這張臨時表挑出人數 2 以上的。</p>
+<p>記得幫臨時表取個名字（上面的 <code>AS t</code>），裡面算出來的欄位也要取名字（<code>AS n</code>），外面才叫得到。</p>`,
+          syntax: [
+            ['FROM (子查詢) AS 名稱', '把子查詢當成一張臨時的表', 'FROM (SELECT ...) AS t'],
+            ['COUNT(*) AS n', '幫算出來的欄位取名字，外面才能用', 'WHERE n >= 2'],
+          ],
+          concept: [
+            { q: '「FROM (SELECT ...) AS t」的 t 是什麼？', options: ['臨時表的名字', '資料庫的名字', '一個欄位', '一個函數'], answer: 0, why: '括號裡的查詢結果會變成一張臨時表，t 是它的名字。' },
+            { q: '內嵌視觀表要怎麼讀？', options: ['由外往內', '由內往外：先算括號裡的', '從最後一行讀', '隨便哪裡開始'], answer: 1, why: '先有括號裡的臨時表，外面才能從它裡面挑資料。' },
+          ],
+          example: r`SELECT * FROM (SELECT name, city FROM students WHERE class = 'A') AS a_class;`,
+          task: `<p>在 FROM 子查詢裡先算出<b>每位學生（student_id）的最高分</b>（取名 <code>best</code>），再從這張臨時表找出最高分 <b>90 分以上</b>的學生，列出 student_id、best。</p>`,
+          solution: r`SELECT student_id, best
+FROM (SELECT student_id, MAX(score) AS best FROM scores GROUP BY student_id) AS t
+WHERE best >= 90;`,
+          checks: [{ re: r`FROM\s*\(\s*SELECT`, msg: '把子查詢放在 FROM 後面' }],
+          hint: '括號裡：SELECT student_id, MAX(score) AS best FROM scores GROUP BY student_id',
+        },
       ],
     },
     {
@@ -309,7 +359,7 @@ SELECT student_id FROM sql_club;`,
         },
         {
           no: '5-3', title: 'EXCEPT',
-          explain: `<p><code>EXCEPT</code> 只留<b>第一個結果有、第二個沒有</b>的列（差集）。順序很重要。</p>`,
+          explain: `<p><code>EXCEPT</code> 只留<b>第一個結果有、第二個沒有</b>的列（差集）。順序很重要。</p><p>小知識：Oracle 資料庫把它叫做 <code>MINUS</code>，用法一樣。</p>`,
           example: r`SELECT city FROM students EXCEPT SELECT city FROM customers;`,
           task: `<p>找出<b>只參加 Python 社、沒參加 SQL 社</b>的學生 student_id。</p>`,
           solution: r`SELECT student_id FROM python_club EXCEPT SELECT student_id FROM sql_club;`,
@@ -321,6 +371,9 @@ SELECT student_id FROM sql_club;`,
   WHEN score &gt;= 90 THEN 'A'
   WHEN score &gt;= 60 THEN 'B'
   ELSE 'C'
+END</pre><p>如果只是比對「某個欄位等於哪個值」，還有更短的<b>簡單 CASE</b>：</p><pre class="code">CASE gender
+  WHEN 'F' THEN '女'
+  WHEN 'M' THEN '男'
 END</pre>`,
           example: r`SELECT name, CASE WHEN gender = 'F' THEN '女' ELSE '男' END AS 性別 FROM students;`,
           task: `<p>列出 scores 的 student_id、score 和等第：90 以上 <code>優</code>、60 以上 <code>及格</code>、其他 <code>不及格</code>、NULL 顯示 <code>缺考</code>。</p>`,
@@ -380,6 +433,29 @@ FROM scores;`,
           solution: r`SELECT CAST('3.7' AS INTEGER), CAST('3.7' AS REAL), CAST(100 AS TEXT) || '分', typeof(CAST(100 AS TEXT) || '分');`,
           checks: [{ re: r`CAST`, msg: '用 CAST 轉型' }],
         },
+        {
+          no: '6-5', title: '擷取、取代與串接',
+          explain: `<ul><li><code>SUBSTR(字串, 起點, 長度)</code>：剪下其中一段，<b>起點從 1 開始數</b>。<code>SUBSTR('2008-03-14', 1, 4)</code> → <code>2008</code></li>
+<li><code>REPLACE(字串, 舊, 新)</code>：把所有「舊」換成「新」</li>
+<li><code>LTRIM</code> / <code>RTRIM</code>：只去掉左邊／右邊的空白（<code>TRIM</code> 是兩邊都去）</li>
+<li><code>||</code>：把字串接起來</li></ul>
+<p>小知識：MySQL 用 <code>CONCAT(a, b)</code> 接字串、SQL Server 用 <code>+</code>，SQLite 用 <code>||</code>。有些資料庫把 SUBSTR 寫成 <code>SUBSTRING</code>、LENGTH 寫成 <code>LEN</code>。</p>`,
+          syntax: [
+            ['SUBSTR(字串, 起點, 長度)', '剪下其中一段（起點從 1 開始）', "SUBSTR('2008-03-14', 6, 2) → 03"],
+            ['REPLACE(字串, 舊, 新)', '把舊的字全部換成新的', "REPLACE('a-b', '-', '/') → a/b"],
+            ['LTRIM / RTRIM', '去掉左邊／右邊的空白', "RTRIM('hi  ') → 'hi'"],
+            ['a || b', '把兩個字串接起來', "'小' || '明' → 小明"],
+          ],
+          concept: [
+            { q: "SUBSTR('PYTHON', 1, 2) 的結果是？", options: ['PY', 'YT', 'P', 'TH'], answer: 0, why: '從第 1 個字開始，拿 2 個字：P、Y。' },
+            { q: "REPLACE('2008-03-14', '-', '/') 的結果是？", options: ['2008/03/14', '2008-03-14', '20080314', '2008/03-14'], answer: 0, why: 'REPLACE 會把每一個 - 都換成 /。' },
+          ],
+          example: r`SELECT name, SUBSTR(name, 1, 1) AS 姓, '[' || RTRIM('  hi  ') || ']' FROM students;`,
+          task: `<p>從 students 列出：name、出生年份（birth 的前 4 個字）、出生月份（birth 的第 6、7 個字）、把 birth 裡的 <code>-</code> 換成 <code>/</code> 的日期。</p>`,
+          solution: r`SELECT name, SUBSTR(birth, 1, 4), SUBSTR(birth, 6, 2), REPLACE(birth, '-', '/') FROM students;`,
+          checks: [{ re: r`SUBSTR`, msg: '用 SUBSTR 擷取年份和月份' }, { re: r`REPLACE`, msg: '用 REPLACE 換掉 -' }],
+          hint: "birth 長得像 '2008-03-14'：年份從第 1 個字拿 4 個，月份從第 6 個字拿 2 個。",
+        },
       ],
     },
     {
@@ -429,6 +505,28 @@ COMMIT;`,
           check: r`SELECT * FROM wallets ORDER BY name;`,
           checks: [{ re: r`BEGIN`, msg: '用 BEGIN 開始交易' }, { re: r`COMMIT`, msg: '用 COMMIT 確認' }],
         },
+        {
+          no: '7-5', title: 'INSERT INTO … SELECT',
+          explain: `<p>INSERT 除了自己打 VALUES，也可以把<b>查詢出來的結果</b>直接複製進另一張表：</p>
+<pre class="code">INSERT INTO 目標表 (欄1, 欄2)
+SELECT 欄A, 欄B FROM 來源表 WHERE 條件;</pre>
+<ul><li>不用寫 <code>VALUES</code>，SELECT 查到幾列，就新增幾列</li><li>SELECT 的欄位數量和順序，要和目標表括號裡的欄位一一對應</li><li>先單獨執行 SELECT 看看結果對不對，再加上 INSERT INTO，比較不會出錯</li></ul>`,
+          syntax: [
+            ['INSERT INTO 表 (欄...) SELECT ...', '把查詢結果複製進另一張表', 'INSERT INTO honor_roll (student_id, course_id, score) SELECT ...'],
+            ['（不用 VALUES）', 'SELECT 查到幾列，就新增幾列', 'SELECT ... WHERE score >= 90'],
+          ],
+          concept: [
+            { q: 'INSERT INTO … SELECT 會新增幾列？', options: ['固定 1 列', 'SELECT 查到幾列就新增幾列', '整張來源表全部', '要看 VALUES 寫幾組'], answer: 1, why: '查詢結果的每一列，都會變成目標表的一列。' },
+            { q: 'INSERT INTO … SELECT 還需要寫 VALUES 嗎？', options: ['要', '不用，SELECT 取代了 VALUES', '要寫在 SELECT 後面', '要寫在最前面'], answer: 1, why: '值是從 SELECT 來的，所以不寫 VALUES。' },
+          ],
+          example: r`SELECT student_id, course_id, score FROM scores WHERE score >= 90;`,
+          task: `<p>資料庫裡有一張空的光榮榜 <code>honor_roll</code>（student_id、course_id、score）。請把 scores 裡<b>所有 90 分以上</b>的成績，用 <code>INSERT INTO … SELECT</code> 複製進去。</p>`,
+          solution: r`INSERT INTO honor_roll (student_id, course_id, score)
+SELECT student_id, course_id, score FROM scores WHERE score >= 90;`,
+          check: r`SELECT * FROM honor_roll ORDER BY student_id, course_id;`,
+          checks: [{ re: r`INSERT\s+INTO\s+honor_roll[\s\S]*SELECT`, msg: '用 INSERT INTO honor_roll … SELECT' }, { re: r`VALUES`, not: true, msg: '這關不用 VALUES，直接接 SELECT' }],
+          hint: '先跑範例的 SELECT，確定是對的，再在它前面加上 INSERT INTO honor_roll (student_id, course_id, score)。',
+        },
       ],
     },
     {
@@ -445,7 +543,7 @@ SELECT name, type FROM pragma_table_info('rooms');`,
         },
         {
           no: '8-2', title: '主鍵與唯一性',
-          explain: `<ul><li><code>PRIMARY KEY</code>：主鍵，唯一且不可空</li><li><code>INTEGER PRIMARY KEY AUTOINCREMENT</code>：自動編號，新增時不用給 id</li><li><code>UNIQUE</code>：該欄不能重複，例如 email</li></ul>`,
+          explain: `<ul><li><code>PRIMARY KEY</code>：主鍵，唯一且不可空</li><li><code>INTEGER PRIMARY KEY AUTOINCREMENT</code>：自動編號，新增時不用給 id</li><li><code>UNIQUE</code>：該欄不能重複，例如 email</li></ul><p>小知識：Oracle 等資料庫用 <code>SEQUENCE</code> 和 <code>NEXTVAL</code> 產生流水號，SQLite 用 AUTOINCREMENT 就能做到。</p>`,
           example: r`CREATE TABLE tags (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT UNIQUE);
 INSERT INTO tags (label) VALUES ('新手'), ('高手');
 SELECT * FROM tags;`,
@@ -511,6 +609,30 @@ FROM scores sc JOIN students s ON s.id = sc.student_id JOIN courses c ON c.id = 
           check: r`SELECT type, name FROM sqlite_master WHERE name IN ('idx_scores_student', 'v_report') ORDER BY name;
 SELECT * FROM v_report;`,
         },
+        {
+          no: '8-8', title: '刪除欄位與索引',
+          explain: `<ul><li><code>ALTER TABLE 表 DROP COLUMN 欄;</code>：刪除一個欄位，<b>那一欄的資料會全部消失</b></li><li><code>DROP INDEX 索引名;</code>：刪除索引（資料不會不見，只是查詢可能變慢）</li></ul>
+<p>小知識：不同資料庫的寫法不太一樣——</p>
+<ul><li>MySQL 用 <code>MODIFY</code>／<code>CHANGE</code> 修改欄位型別，用 <code>ADD CONSTRAINT</code>／<code>DROP CONSTRAINT</code> 加減約束；SQLite 不支援，要重新建表</li><li>MySQL 用 <code>USE 資料庫名;</code> 切換資料庫；SQLite 一個檔案就是一個資料庫，不需要 USE</li></ul>`,
+          syntax: [
+            ['ALTER TABLE 表 DROP COLUMN 欄', '刪除一個欄位（資料一起消失）', 'ALTER TABLE students DROP COLUMN birth'],
+            ['DROP INDEX 索引名', '刪除索引', 'DROP INDEX idx_students_city'],
+            ['DROP INDEX IF EXISTS 名', '索引不存在也不會出錯', 'DROP INDEX IF EXISTS idx_old'],
+          ],
+          concept: [
+            { q: 'ALTER TABLE students DROP COLUMN birth; 執行後會怎樣？', options: ['birth 欄位和裡面的資料都不見', '只清空 birth 的資料', '整張 students 表不見', '什麼都不會變'], answer: 0, why: 'DROP COLUMN 會把整個欄位連同資料一起刪掉。' },
+            { q: '刪除索引後，表裡的資料會怎樣？', options: ['全部消失', '還在，只是查詢可能變慢', '變成 NULL', '被排序'], answer: 1, why: '索引像目錄，撕掉目錄不會撕掉書的內容。' },
+          ],
+          example: r`SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%';`,
+          task: `<p>學校決定不再保存生日：請刪除 students 的 <code>birth</code> 欄位，並刪除用不到的索引 <code>idx_students_city</code>。</p>`,
+          solution: r`ALTER TABLE students DROP COLUMN birth;
+DROP INDEX idx_students_city;`,
+          check: r`SELECT 'col:' || name FROM pragma_table_info('students')
+UNION ALL
+SELECT 'idx:' || name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%'
+ORDER BY 1;`,
+          checks: [{ re: r`DROP\s+COLUMN`, msg: '用 ALTER TABLE … DROP COLUMN' }, { re: r`DROP\s+INDEX`, msg: '用 DROP INDEX' }],
+        },
       ],
     },
     {
@@ -548,11 +670,68 @@ ORDER BY s.total DESC;`,
           no: '9-3', title: '查詢除錯與效能',
           explain: `<p><code>EXPLAIN QUERY PLAN</code> 顯示資料庫打算怎麼執行查詢：</p><ul><li><code>SCAN scores</code>：從頭到尾掃整張表（慢）</li><li><code>SEARCH scores USING INDEX ...</code>：用索引直接找（快）</li></ul><p>除錯技巧：複雜查詢一段一段拆開跑、先用 LIMIT 看少量結果、檢查 JOIN 條件是否寫完整。</p>`,
           example: r`EXPLAIN QUERY PLAN SELECT * FROM scores WHERE course_id = 2;`,
-          task: `<p><span class="boss">最終 Boss：</span>為 scores 的 <code>course_id</code> 建立索引 <code>idx_scores_course</code>，再用 <code>EXPLAIN QUERY PLAN</code> 看 <code>SELECT * FROM scores WHERE course_id = 2</code>，確認出現 USING INDEX。</p>`,
+          task: `<p><span class="boss">Boss 戰：</span>為 scores 的 <code>course_id</code> 建立索引 <code>idx_scores_course</code>，再用 <code>EXPLAIN QUERY PLAN</code> 看 <code>SELECT * FROM scores WHERE course_id = 2</code>，確認出現 USING INDEX。</p>`,
           solution: r`CREATE INDEX idx_scores_course ON scores(course_id);
 EXPLAIN QUERY PLAN SELECT * FROM scores WHERE course_id = 2;`,
           checks: [{ re: r`CREATE\s+INDEX`, msg: '先建立索引' }, { re: r`EXPLAIN\s+QUERY\s+PLAN`, msg: '用 EXPLAIN QUERY PLAN' }],
           planOnly: true,
+        },
+        {
+          no: '9-4', title: '累積總計與百分比',
+          explain: `<p>視窗函數加上 <code>ORDER BY</code>，就會變成「<b>從第一列加到這一列</b>」的累積總計：</p>
+<pre class="code">SUM(amount) OVER (ORDER BY order_date)</pre>
+<p><code>OVER ()</code> 括號裡什麼都不寫，代表「全部的列」，可以拿來算<b>占總數的百分比</b>：</p>
+<pre class="code">amount * 100.0 / SUM(amount) OVER ()</pre>
+<p>注意要寫 <code>100.0</code> 而不是 <code>100</code>，不然整數相除會把小數丟掉。</p>`,
+          syntax: [
+            ['SUM(x) OVER (ORDER BY 欄)', '累積總計：從第一列加到這一列', 'SUM(amount) OVER (ORDER BY order_date)'],
+            ['SUM(x) OVER ()', '全部加起來的總數，每一列都看得到', 'SUM(amount) OVER ()'],
+            ['x * 100.0 / 總數', '算百分比（100.0 才會保留小數）', 'amount * 100.0 / SUM(amount) OVER ()'],
+            ['ROUND(x, 1)', '四捨五入到小數第 1 位', 'ROUND(15.384, 1) → 15.4'],
+          ],
+          concept: [
+            { q: 'SUM(amount) OVER (ORDER BY order_date) 算的是什麼？', options: ['全部的總和', '從第一筆加到這一筆的累積總和', '每天的平均', '最大的一筆'], answer: 1, why: 'OVER 裡有 ORDER BY，就是依序累加。' },
+            { q: '為什麼要寫 100.0 而不是 100？', options: ['比較好看', '讓除法保留小數', '100 是錯的語法', '讓結果變整數'], answer: 1, why: '整數 ÷ 整數在 SQLite 會丟掉小數，寫 100.0 就會保留。' },
+          ],
+          example: r`SELECT id, amount, SUM(amount) OVER (ORDER BY order_date) AS 累積 FROM orders ORDER BY order_date;`,
+          task: `<p>orders 依 order_date 排序，列出：id、amount、累積總金額、這筆占總金額的百分比、累積百分比（百分比都用 <code>ROUND(…, 1)</code> 取到小數 1 位）。</p>`,
+          solution: r`SELECT id, amount,
+  SUM(amount) OVER (ORDER BY order_date),
+  ROUND(amount * 100.0 / SUM(amount) OVER (), 1),
+  ROUND(SUM(amount) OVER (ORDER BY order_date) * 100.0 / SUM(amount) OVER (), 1)
+FROM orders
+ORDER BY order_date;`,
+          checks: [{ re: r`OVER\s*\(\s*ORDER\s+BY`, msg: '累積總計用 SUM(...) OVER (ORDER BY ...)' }, { re: r`OVER\s*\(\s*\)`, msg: '總金額用 SUM(amount) OVER ()' }],
+          hint: '累積百分比 = 累積總計 * 100.0 / 總金額，兩個都是視窗函數。',
+        },
+        {
+          no: '9-5', title: '中位數與排名',
+          explain: `<p><b>中位數</b>是把數字由小排到大以後，<b>正中間</b>的那一個；如果有偶數個，就取中間兩個的平均。</p>
+<p>平均數容易被極端值拉走（老闆薪水特別高），中位數比較能代表「一般人」。</p>
+<p>SQLite 沒有 MEDIAN 函數，可以分三步做：</p>
+<ol><li><code>ROW_NUMBER() OVER (ORDER BY salary)</code> 幫每個人排出第幾個</li><li><code>COUNT(*) OVER ()</code> 讓每一列都知道總共有幾人 n</li><li>挑出第 <code>(n + 1) / 2</code> 和第 <code>(n + 2) / 2</code> 個，取平均</li></ol>
+<p>n = 5 時兩個都是第 3 個；n = 6 時是第 3 和第 4 個。整數相除會自動捨去小數，剛好可以這樣用。</p>`,
+          syntax: [
+            ['ROW_NUMBER() OVER (ORDER BY 欄)', '依順序編號 1、2、3…', 'ROW_NUMBER() OVER (ORDER BY salary)'],
+            ['COUNT(*) OVER ()', '每一列都拿到總筆數', 'COUNT(*) OVER () AS n'],
+            ['rn IN ((n+1)/2, (n+2)/2)', '挑出正中間的一個或兩個', 'WHERE rn IN ((n + 1) / 2, (n + 2) / 2)'],
+            ['DENSE_RANK()', '排名，同分同名次而且名次不跳號', 'DENSE_RANK() OVER (ORDER BY score DESC)'],
+          ],
+          concept: [
+            { q: '40、45、47、58、60、90 的中位數是？', options: ['47', '52.5', '56.7', '58'], answer: 1, why: '6 個數字，中間是第 3 個 47 和第 4 個 58，平均是 52.5。' },
+            { q: '為什麼有時候用中位數比平均數好？', options: ['比較好算', '不容易被特別大或特別小的數字拉走', '一定比平均大', '可以不用排序'], answer: 1, why: '一個超高的薪水會把平均拉高，但中位數幾乎不受影響。' },
+          ],
+          example: r`SELECT name, salary, ROW_NUMBER() OVER (ORDER BY salary) AS rn, COUNT(*) OVER () AS n FROM employees;`,
+          task: `<p><span class="boss">最終 Boss：</span>算出 employees 薪資的<b>中位數</b>（只要一個數字）。先用 WITH 算出每個人的 rn 和 n，再挑出中間的一或兩位取平均。</p>`,
+          solution: r`WITH t AS (
+  SELECT salary,
+    ROW_NUMBER() OVER (ORDER BY salary) AS rn,
+    COUNT(*) OVER () AS n
+  FROM employees
+)
+SELECT AVG(salary) FROM t WHERE rn IN ((n + 1) / 2, (n + 2) / 2);`,
+          checks: [{ re: r`ROW_NUMBER`, msg: '用 ROW_NUMBER() 幫薪資排順序' }, { re: r`WITH`, msg: '用 WITH 先算 rn 和 n' }],
+          hint: '先把範例改成 WITH t AS (範例的 SELECT)，再 SELECT AVG(salary) FROM t WHERE rn IN (...)。',
         },
       ],
     },

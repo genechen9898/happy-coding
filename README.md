@@ -1,11 +1,12 @@
 # 快樂學程式：Python、SQL 與命令提示字元
 
-在瀏覽器裡就能學 Python（9 章 54 關，含機器學習）、SQL（9 章 47 關）和命令提示字元（6 章 26 關）的互動課程網站。
+在瀏覽器裡就能學 Python（9 章 54 關，含機器學習）、SQL（9 章 54 關）和命令提示字元（6 章 26 關）的互動課程網站。
 
 - 進站先輸入名字，系統發一組專屬 ID（例如 `QWSB-97PN-P4MU`）
 - 紀錄不見、換電腦或換瀏覽器時，輸入 ID 就能找回進度
 - Python 用 [Pyodide](https://pyodide.org) 在瀏覽器執行，支援 numpy、pandas、matplotlib、BeautifulSoup
 - SQL 用 [sql.js](https://sql.js.org)（SQLite）在瀏覽器執行
+- 每關最上面有「用生活來想」的白話比喻，說明裡的專有名詞（主鍵、函式、路徑…）點一下就會跳出解釋，適合國高中生
 - 每關三步驟：① 學觀念（說明、語法速查、範例）→ ② 確認理解（觀念小檢查，答對才解鎖）→ ③ 動手寫
 - 寫錯時會鼓勵學員再試，並指出「第幾行、哪裡錯、怎麼改」：全形符號、少冒號、縮排、大小寫、拼錯字（你是不是想打 print？）、型別錯誤、SQL 關鍵字拼錯、0 筆結果、多／少幾列、哪一欄的值不對、輸出差在空白／小數／四捨五入…
 - 提示逐步加深：第 1 次只給診斷，第 2 次起加上提示和預期輸出的對照，第 4 次起可以看參考答案
@@ -31,6 +32,7 @@ js/cmd-shell.js         模擬的命令提示字元（虛擬檔案系統與指�
 js/py-worker.js         在背景執行 Python，無限迴圈 10 秒自動中斷
 js/courses/python.js    Python 課程內容與練習資料
 js/courses/python-ml.js 機器學習章節與 houses.csv、exam.csv
+js/courses/kid.js       每關的生活比喻與名詞小辭典
 js/courses/sql.js       SQL 課程內容與練習資料庫
 js/courses/cmd.js       命令提示字元課程
 js/courses/syntax.js    Python 與 SQL 每關的語法速查表

@@ -6,6 +6,7 @@ import * as store from './storage.js';
 import { gradePython, gradeSql, warmupPython, warmupSql, schemaInfo, previewTables, seedTableNames, runPythonFree, runSqlFree } from './runners.js';
 import { CmdShell } from './cmd-shell.js';
 import { cheer, closest } from './feedback.js';
+import { kidTips, glossary } from './courses/kid.js';
 
 const COURSES = { python: pythonCourse, sql: sqlCourse, cmd: cmdCourse };
 const SYNTAX = { python: pySyntax, sql: sqlSyntax };
@@ -627,7 +628,8 @@ function renderLevel(course, ch, lv) {
           <span class="crumb">${levelXp(lv)} XP</span>
         </div>
         ${stepLabel(1, '學觀念', '先看懂說明、語法和範例')}
-        <section class="card">${lv.explain}</section>
+        ${kidTips[course.id]?.[lv.no] ? `<section class="card kid-tip"><span class="kid-icon" aria-hidden="true">💡</span><div><b>用生活來想</b><p>${esc(kidTips[course.id][lv.no])}</p></div></section>` : ''}
+        <section class="card" id="explainCard">${lv.explain}</section>
         ${syntaxCard(course, lv)}
         ${dataCardShell(course, lv)}
         ${exampleCard(course, lv)}
@@ -648,6 +650,7 @@ function renderLevel(course, ch, lv) {
   window.scrollTo(0, 0);
   fillDataTables();
   setupDrill(course, lv);
+  addGlossary($('#explainCard'));
 
   const onPass = () => {
     const firstTime = !profile.completed[key];
@@ -773,6 +776,52 @@ function cmdDiagnose(line, out) {
   }
   return diags;
 }
+
+/* ---------------- 名詞小辭典 ---------------- */
+const TERMS = Object.keys(glossary).sort((a, b) => b.length - a.length);
+const TERM_RE = new RegExp(TERMS.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+function addGlossary(root) {
+  if (!root) return;
+  const used = new Set();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement.closest('code, pre, a, button, .term') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const text = node.nodeValue;
+    TERM_RE.lastIndex = 0;
+    let m, last = 0, frag = null;
+    while ((m = TERM_RE.exec(text))) {
+      if (used.has(m[0])) continue;
+      used.add(m[0]);
+      frag ??= document.createDocumentFragment();
+      frag.append(text.slice(last, m.index));
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'term'; b.textContent = m[0];
+      b.setAttribute('aria-label', `${m[0]}：點一下看解釋`);
+      frag.append(b);
+      last = m.index + m[0].length;
+    }
+    if (frag) { frag.append(text.slice(last)); node.replaceWith(frag); }
+  }
+}
+function showTerm(word) {
+  let pop = $('#termPop');
+  if (!pop) {
+    pop = document.createElement('div');
+    pop.id = 'termPop'; pop.className = 'term-pop'; pop.setAttribute('role', 'status');
+    document.body.append(pop);
+  }
+  pop.innerHTML = `<div><b>📖 ${esc(word)}</b><p>${esc(glossary[word])}</p></div><button type="button" class="btn ghost small" aria-label="關閉">知道了</button>`;
+  pop.hidden = false;
+  pop.querySelector('button').onclick = () => { pop.hidden = true; };
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('.term');
+  if (t) { showTerm(t.textContent); return; }
+  if (!e.target.closest('#termPop') && $('#termPop')) $('#termPop').hidden = true;
+});
 
 /* ---------------- Python / SQL 編輯器 ---------------- */
 function setupEditor(course, lv, key, onPass) {
