@@ -479,7 +479,7 @@ textarea.drill-input { min-height: 130px; border-radius: var(--radius-md); box-s
   .nav-buttons { flex-direction: row; justify-content: space-between; }
   .nav-buttons .btn { width: auto; }
   .nav-buttons > span:empty { display: block; }
-  .row { flex-direction: row; }
+  .row { flex-direction: row; flex-wrap: wrap; }
   .runbar .hint-kbd { display: inline; }
   .card { padding: 22px 26px; }
 }

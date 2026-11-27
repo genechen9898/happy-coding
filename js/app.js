@@ -126,6 +126,93 @@ store.onStatus(s => { $('#syncBadge').textContent = STATUS_TEXT[s] || ''; });
 
 function save() { if (profile) store.saveProfile(profile); }
 
+// 把 ID 做成一張卡片圖片，讓學生存到相簿或電腦，以後忘記 ID 可以找回來
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+async function makeIdCard(name, id) {
+  await document.fonts.ready;
+  const css = getComputedStyle(document.documentElement);
+  const v = (k) => css.getPropertyValue(k).trim();
+  const W = 1080, H = 1350;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const font = (size, weight = 700) => `${weight} ${size}px Fredoka, "Zen Maru Gothic", "Microsoft JhengHei", sans-serif`;
+  const mono = (size) => `700 ${size}px "Cascadia Code", Consolas, ui-monospace, monospace`;
+
+  // 背景與裝飾圓
+  ctx.fillStyle = v('--bg'); ctx.fillRect(0, 0, W, H);
+  [[150, 170, 190, v('--butter')], [960, 1120, 210, v('--sky')], [120, 1230, 120, v('--mint')], [980, 230, 90, v('--peach')]].forEach(([x, y, r, col]) => {
+    ctx.globalAlpha = .55; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // 卡片
+  ctx.save();
+  ctx.shadowColor = 'rgba(180, 140, 40, .28)'; ctx.shadowBlur = 50; ctx.shadowOffsetX = 14; ctx.shadowOffsetY = 18;
+  roundRect(ctx, 90, 200, W - 180, 950, 64); ctx.fillStyle = v('--surface'); ctx.fill();
+  ctx.restore();
+
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // 標誌
+  roundRect(ctx, W / 2 - 60, 260, 120, 120, 36); ctx.fillStyle = v('--butter'); ctx.fill();
+  ctx.strokeStyle = v('--butter-deep'); ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(W / 2 - 14, 292); ctx.lineTo(W / 2 - 40, 320); ctx.lineTo(W / 2 - 14, 348);
+  ctx.moveTo(W / 2 + 14, 292); ctx.lineTo(W / 2 + 40, 320); ctx.lineTo(W / 2 + 14, 348); ctx.stroke();
+
+  ctx.fillStyle = v('--ink'); ctx.font = font(64); ctx.fillText('快樂學程式', W / 2, 450);
+  ctx.fillStyle = v('--ink-soft'); ctx.font = font(40, 500); ctx.fillText('我的專屬學習 ID 卡', W / 2, 520);
+
+  ctx.fillStyle = v('--ink'); ctx.font = font(56);
+  let shown = name;
+  while (ctx.measureText(shown + ' 同學').width > W - 280 && shown.length > 1) shown = shown.slice(0, -1);
+  ctx.fillText(`${shown}${shown !== name ? '…' : ''} 同學`, W / 2, 620);
+
+  // ID 大字
+  roundRect(ctx, 150, 690, W - 300, 170, 44); ctx.fillStyle = v('--butter'); ctx.fill();
+  ctx.fillStyle = v('--butter-deep'); ctx.font = mono(92); ctx.fillText(id, W / 2, 778);
+
+  ctx.fillStyle = v('--ink-soft'); ctx.font = font(36, 500);
+  ['換電腦、換瀏覽器或紀錄不見時，', '在網站選「用 ID 恢復紀錄」輸入這組 ID', '就能找回你的學習進度。'].forEach((t, i) => ctx.fillText(t, W / 2, 935 + i * 54));
+  ctx.fillStyle = v('--peach-deep'); ctx.font = font(34);
+  ctx.fillText('🔒 請好好保存，不要分享給別人', W / 2, 1100);
+
+  const d = new Date();
+  ctx.fillStyle = v('--muted'); ctx.font = font(30, 500);
+  ctx.fillText(`建立於 ${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`, W / 2, 1210);
+  ctx.fillText(location.origin + location.pathname.replace(/index\.html$/, ''), W / 2, 1260);
+
+  return new Promise((res) => c.toBlob(res, 'image/png'));
+}
+async function downloadIdCard(name, id) {
+  try {
+    const blob = await makeIdCard(name, id);
+    const fileName = `快樂學程式-ID-${id}.png`;
+    const file = new File([blob], fileName, { type: 'image/png' });
+    // 手機：用分享選單，可以直接「儲存影像」到相簿
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: '快樂學程式 ID 卡' }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast('ID 卡已下載，記得好好保存！');
+  } catch (e) {
+    console.warn(e);
+    toast('下載失敗，請改用「複製 ID」或截圖保存');
+  }
+}
+
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); toast('已複製 ID'); }
   catch { toast('請手動選取並複製'); }
@@ -209,10 +296,12 @@ function showWelcome(mode = 'name', data = {}) {
       <div class="id-box" id="newId">${esc(data.id)}</div>
       <div class="row">
         <button class="btn ghost" type="button" id="copyId">複製 ID</button>
+        <button class="btn ghost" type="button" id="saveIdCard">⬇ 下載 ID 圖片</button>
         <button class="btn" type="button" id="startBtn">記好了，開始！</button>
       </div>
       ${store.cloudEnabled ? '' : '<p style="font-size:.85rem">目前雲端存檔尚未啟用：紀錄只存在這台裝置。啟用後，這組 ID 也能在其他裝置使用。</p>'}`;
     $('#copyId').onclick = () => copyText(data.id);
+    $('#saveIdCard').onclick = () => downloadIdCard(data.name, data.id);
     $('#startBtn').onclick = () => { welcome.close(); route(); };
   } else if (mode === 'restore') {
     body.innerHTML = `
@@ -253,13 +342,17 @@ function showProfile() {
     <h2>${esc(profile.name)}</h2>
     <p>Lv.${r.lvl} ${r.title} · ${xp} XP · 連續學習 ${streakDays()} 天</p>
     <div class="field"><label>你的 ID（紀錄不見時用它恢復）</label><div class="id-box">${esc(profile.id)}</div></div>
-    <button class="btn ghost" type="button" id="pCopy">複製 ID</button>
+    <div class="row">
+      <button class="btn ghost" type="button" id="pCopy">複製 ID</button>
+      <button class="btn ghost" type="button" id="pSaveCard">⬇ 下載 ID 圖片</button>
+    </div>
     <p style="font-size:.85rem">${store.cloudEnabled ? '紀錄會自動存到雲端，在任何裝置輸入 ID 都能找回。' : '雲端存檔尚未啟用，紀錄只存在這台裝置的瀏覽器。'}</p>
     <div class="row">
       <button class="btn ghost" type="button" id="pSwitch">換人／用其他 ID</button>
       <button class="btn" type="button" id="pClose">關閉</button>
     </div>`;
   $('#pCopy').onclick = () => copyText(profile.id);
+  $('#pSaveCard').onclick = () => downloadIdCard(profile.name, profile.id);
   $('#pClose').onclick = () => profileDlg.close();
   $('#pSwitch').onclick = async () => {
     const ok = await askConfirm('換人／用其他 ID', `切換後要用 ID 才能回到這份紀錄，請先記下：<span class="id-box" style="display:block;margin-top:10px">${esc(profile.id)}</span>`, '確定切換');
