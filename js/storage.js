@@ -39,13 +39,50 @@ export function normalizeId(raw) {
   return ID_PATTERN.test(id) ? id : null;
 }
 
+// 雲端文件「知道 ID 就能寫入」，所以讀進來的資料一律當作不可信：
+// 只留下認得的欄位、限制型別與長度，避免被塞入惡意內容或超大資料。
+const KEY_RE = /^(python|sql|cmd):\d{1,2}-\d{1,2}$/;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const LIMITS = { name: 20, code: 20000, keys: 400 };
+
+export function cleanName(raw) {
+  return String(raw ?? '').normalize('NFC')
+    .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩<>&"'`\\]/g, '')
+    .trim().slice(0, LIMITS.name);
+}
+
+export function sanitizeProfile(raw, id) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !ID_PATTERN.test(id)) return null;
+  const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
+  const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const completed = {};
+  for (const [k, v] of Object.entries(obj(raw.completed)).slice(0, LIMITS.keys)) {
+    if (KEY_RE.test(k) && typeof v === 'number' && Number.isFinite(v)) completed[k] = v;
+  }
+  const code = {};
+  for (const [k, v] of Object.entries(obj(raw.code)).slice(0, LIMITS.keys)) {
+    if (KEY_RE.test(k) && typeof v === 'string') code[k] = v.slice(0, LIMITS.code);
+  }
+  const st = obj(raw.streak);
+  const now = Date.now();
+  return {
+    id,
+    name: cleanName(raw.name) || '同學',
+    createdAt: num(raw.createdAt, now),
+    updatedAt: Math.min(num(raw.updatedAt, now), now + 86400000),
+    completed,
+    code,
+    streak: { last: typeof st.last === 'string' && DAY_RE.test(st.last) ? st.last : null, days: Math.min(num(st.days, 0), 100000) },
+  };
+}
+
 function blankProfile(id, name) {
   const now = Date.now();
   return { id, name, createdAt: now, updatedAt: now, completed: {}, code: {}, streak: { last: null, days: 0 } };
 }
 
 function readLocal(id) {
-  try { return JSON.parse(localStorage.getItem(LS_PROFILE(id))); } catch { return null; }
+  try { return sanitizeProfile(JSON.parse(localStorage.getItem(LS_PROFILE(id))), id); } catch { return null; }
 }
 function writeLocal(p) {
   localStorage.setItem(LS_PROFILE(p.id), JSON.stringify(p));
@@ -56,14 +93,17 @@ async function readCloud(id) {
   const c = await cloud();
   if (!c) return null;
   const snap = await withTimeout(c.fs.getDoc(c.fs.doc(c.db, 'learners', id)));
-  return snap.exists() ? { id, ...snap.data() } : null;
+  return snap.exists() ? sanitizeProfile(snap.data(), id) : null;
 }
 
 async function writeCloud(p) {
   const c = await cloud();
   if (!c) return;
-  const { id, ...data } = p;
-  await withTimeout(c.fs.setDoc(c.fs.doc(c.db, 'learners', id), data));
+  const clean = sanitizeProfile(p, p.id);
+  if (!clean) return;
+  // 只送出規則允許的欄位
+  const { id, name, createdAt, updatedAt, completed, code, streak } = clean;
+  await withTimeout(c.fs.setDoc(c.fs.doc(c.db, 'learners', id), { name, createdAt, updatedAt, completed, code, streak }));
 }
 
 // 兩份紀錄合併：完成的關卡取聯集，其他欄位以較新的為準
@@ -86,7 +126,10 @@ function merge(a, b) {
 function setStatus(s) { statusCb(s); }
 export function onStatus(cb) { statusCb = cb; }
 
-export function currentId() { return localStorage.getItem(LS_CURRENT); }
+export function currentId() {
+  const id = localStorage.getItem(LS_CURRENT);
+  return id && ID_PATTERN.test(id) ? id : null;
+}
 
 // 開站時：讀本機紀錄，再嘗試和雲端合併
 export async function loadCurrent() {
@@ -116,7 +159,7 @@ export async function createProfile(name) {
     // 極少見的重複 ID：換一個
     try { for (let i = 0; i < 3 && await readCloud(id); i++) id = generateId(); } catch { /* 離線也照樣建立 */ }
   }
-  const p = blankProfile(id, name);
+  const p = blankProfile(id, cleanName(name) || '同學');
   writeLocal(p);
   if (cloudEnabled) {
     try { await writeCloud(p); setStatus('synced'); } catch { setStatus('offline'); }

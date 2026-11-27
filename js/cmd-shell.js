@@ -3,6 +3,9 @@
 
 const HOME = ['Users', 'student'];
 
+// 這些名稱會改到 JavaScript 物件的原型，模擬檔案系統裡一律不允許
+const RESERVED = /^(__proto__|constructor|prototype)$/i;
+
 function seedTree() {
   const f = (content) => ({ type: 'file', content, time: '2026/11/20  下午 03:15' });
   const d = (children = {}) => ({ type: 'dir', children, time: '2026/11/20  上午 09:00' });
@@ -125,6 +128,7 @@ export class CmdShell {
     const parts = this.resolve(path);
     if (!parts || !parts.length) return null;
     const name = parts.pop();
+    if (RESERVED.test(name)) return null;
     const parent = this.nodeAt(parts);
     if (!parent || parent.type !== 'dir') return null;
     const key = Object.keys(parent.children).find(k => k.toLowerCase() === name.toLowerCase());
@@ -132,7 +136,7 @@ export class CmdShell {
   }
 
   wildcard(pattern) {
-    const re = new RegExp('^' + pattern.replace(/[.+^${}()[\]]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
+    const re = new RegExp('^' + pattern.slice(0, 260).replace(/[.+^${}()[\]|\\]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.') + '$', 'i');
     return (name) => re.test(name);
   }
 
@@ -282,6 +286,7 @@ export class CmdShell {
           for (const seg of parts) {
             const key = Object.keys(n.children).find(k => k.toLowerCase() === seg.toLowerCase());
             if (key) { n = n.children[key]; if (n.type !== 'dir') return { out: ERR.path, error: true }; }
+            else if (RESERVED.test(seg)) return { out: '檔案名稱、目錄名稱或磁碟區標籤語法錯誤。', error: true };
             else { n = n.children[seg] = { type: 'dir', children: {}, time: '2026/11/27  上午 09:30' }; }
           }
         }
@@ -336,6 +341,7 @@ export class CmdShell {
       case 'ren': case 'rename': {
         if (plain.length < 2) return { out: '指令語法不正確。', error: true };
         if (/[\\/]/.test(plain[1])) return { out: '指令語法不正確。', error: true };
+        if (RESERVED.test(plain[1])) return { out: '檔案名稱、目錄名稱或磁碟區標籤語法錯誤。', error: true };
         const pn = this.parentAndName(plain[0]);
         if (!pn || !pn.exists) return { out: ERR.file, error: true };
         if (Object.keys(pn.parent.children).some(k => k.toLowerCase() === plain[1].toLowerCase() && k !== pn.name)) return { out: '已有重複的檔案名稱存在，或是找不到檔案。', error: true };
@@ -405,6 +411,7 @@ export class CmdShell {
           return hits.length ? { out: hits.map(([k, v]) => `${k}=${v}`).join('\n') } : { out: `未定義環境變數 ${body}`, error: true };
         }
         const k = body.slice(0, eq).trim(), v = body.slice(eq + 1);
+        if (!k || RESERVED.test(k)) return { out: '指令語法不正確。', error: true };
         const existing = Object.keys(this.env).find(x => x.toUpperCase() === k.toUpperCase());
         if (v === '') delete this.env[existing || k];
         else this.env[existing || k] = v;

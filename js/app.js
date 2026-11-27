@@ -8,6 +8,11 @@ import { CmdShell } from './cmd-shell.js';
 import { cheer, closest } from './feedback.js';
 import { kidTips, glossary } from './courses/kid.js';
 
+// 防止網站被別人用 iframe 嵌入，誘騙學生點擊（點擊劫持）
+if (window.top !== window.self) {
+  try { window.top.location.replace(window.self.location.href); } catch { document.documentElement.hidden = true; }
+}
+
 const COURSES = { python: pythonCourse, sql: sqlCourse, cmd: cmdCourse };
 const SYNTAX = { python: pySyntax, sql: sqlSyntax };
 const RANKS = ['程式新手', '見習生', '小工匠', '程式玩家', '程式高手', '程式大師', '傳奇工程師'];
@@ -189,8 +194,8 @@ function showWelcome(mode = 'name', data = {}) {
       <p>以前來過？<button class="link-btn" id="toRestore" type="button">用 ID 恢復紀錄</button></p>`;
     $('#nameForm').onsubmit = async (e) => {
       e.preventDefault();
-      const name = $('#nameInput').value.trim();
-      if (!name) { $('#nameErr').textContent = '請輸入名字'; return; }
+      const name = store.cleanName($('#nameInput').value);
+      if (!name) { $('#nameErr').textContent = '請輸入名字（不能只有符號）'; return; }
       e.submitter.disabled = true;
       e.submitter.textContent = '建立中…';
       profile = await store.createProfile(name);
@@ -369,7 +374,7 @@ async function fillDataTables() {
   if (!box) return;
   const names = box.dataset.tables.split(',');
   const sets = await previewTables(names);
-  box.innerHTML = sets.map((s, i) => `<details ${i < 3 ? 'open' : ''}><summary><code>${s.table}</code>（${s.set.values.length} 列）</summary><div class="table-wrap">${tableHtml(s.set, 'grid')}</div></details>`).join('');
+  box.innerHTML = sets.map((s, i) => `<details ${i < 3 ? 'open' : ''}><summary><code>${esc(s.table)}</code>（${s.set.values.length} 列）</summary><div class="table-wrap">${tableHtml(s.set, 'grid')}</div></details>`).join('');
 }
 
 // 範例 + 跟著打
@@ -438,7 +443,11 @@ function outputHtml(items) {
   return items.map(d => {
     const label = d.label ? `<div class="crumb" style="margin-top:8px">${esc(d.label)}</div>` : '';
     if (d.kind === 'table') return `${label}<div class="table-wrap">${tableHtml(d.set, 'grid')}</div><div class="crumb">${d.set.values.length} 列</div>`;
-    if (d.kind === 'image') return `<div class="output"><img src="${d.src}" alt="程式畫出的圖表"></div>`;
+    if (d.kind === 'image') {
+      // 只接受 PNG 的 base64 資料，避免被塞入其他網址或 HTML
+      if (!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(d.src || '')) return '';
+      return `<div class="output"><img src="${d.src}" alt="程式畫出的圖表"></div>`;
+    }
     if (d.kind === 'error') return `${label}<pre class="output err">${esc(d.text)}</pre>`;
     return `${label}<pre class="output">${esc(d.text)}</pre>`;
   }).join('');
@@ -861,7 +870,7 @@ function setupEditor(course, lv, key, onPass) {
       card.hidden = false;
       card.innerHTML = '<p class="loading">載入中…</p>';
       const info = await schemaInfo();
-      const rows = info.map(t => `<tr><td><code>${t.table}</code></td><td>${t.count}</td><td>${t.cols.map(c => `${esc(c[0])} <span class="muted">${esc(c[1])}</span>`).join('、')}</td></tr>`).join('');
+      const rows = info.map(t => `<tr><td><code>${esc(t.table)}</code></td><td>${esc(t.count)}</td><td>${t.cols.map(c => `${esc(c[0])} <span class="muted">${esc(c[1])}</span>`).join('、')}</td></tr>`).join('');
       card.innerHTML = `<h3>練習資料庫的資料表</h3><div class="table-wrap"><table class="grid"><thead><tr><th>資料表</th><th>列數</th><th>欄位（型別）</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     };
   }

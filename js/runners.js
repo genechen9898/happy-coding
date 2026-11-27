@@ -4,6 +4,8 @@ import { sqlSeed } from './courses/sql.js';
 import { diagnosePythonError, explainOutputDiff, diagnoseSqlError, explainSqlDiff } from './feedback.js';
 
 const RUN_TIMEOUT_MS = 10000;
+const B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+const SQLJS_SRI = 'sha384-1fHJox8K973mCCD3PTAOc0ljrAGXD2VeK8zf+vNIdx55pWPULNlpxKMkU8bF4nUd';
 const SQLJS_URL = 'https://cdn.jsdelivr.net/npm/sql.js@1.12.0/dist/';
 
 /* ---------------- 規則檢查（必須用到某語法） ---------------- */
@@ -30,7 +32,14 @@ class PythonRunner {
       if (status === 'running') { p.onRunning?.(); return; }
       this.pending.delete(id);
       clearTimeout(p.timer);
-      ev.data.ok ? p.resolve(ev.data) : p.reject(new Error(ev.data.error));
+      // 學員的程式跑在 Worker 裡，理論上可以偽造訊息，所以只收下格式正確的結果
+      if (!ev.data.ok) { p.reject(new Error(String(ev.data.error ?? '執行失敗').slice(0, 2000))); return; }
+      const results = Array.isArray(ev.data.results) ? ev.data.results.slice(0, 50).map(r => ({
+        out: typeof r?.out === 'string' ? r.out.slice(0, 200000) : '',
+        err: typeof r?.err === 'string' ? r.err.slice(0, 5000) : null,
+        images: Array.isArray(r?.images) ? r.images.filter(b => typeof b === 'string' && B64_RE.test(b)).slice(0, 10) : [],
+      })) : undefined;
+      p.resolve({ ok: true, results });
     };
   }
 
@@ -147,6 +156,9 @@ function loadSql() {
     sqlPromise = new Promise((resolve, reject) => {
       const s = document.createElement('script');
       s.src = SQLJS_URL + 'sql-wasm.js';
+      s.integrity = SQLJS_SRI;          // 檔案被竄改就拒絕執行
+      s.crossOrigin = 'anonymous';
+      s.referrerPolicy = 'no-referrer';
       s.onload = () => window.initSqlJs({ locateFile: f => SQLJS_URL + f }).then(resolve, reject);
       s.onerror = () => reject(new Error('無法載入 SQL 執行環境'));
       document.head.appendChild(s);
