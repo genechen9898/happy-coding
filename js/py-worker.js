@@ -5,7 +5,7 @@ importScripts(PYODIDE_URL + 'pyodide.js');
 let pyodideReady = null;
 
 const HARNESS = `
-import sys, io, traceback, base64, os
+import sys, io, traceback, base64, os, warnings
 os.environ["MPLBACKEND"] = "AGG"
 
 def __hl_run(code, inputs):
@@ -27,7 +27,10 @@ def __hl_run(code, inputs):
     try:
         if "matplotlib.pyplot" in sys.modules:
             sys.modules["matplotlib.pyplot"].close("all")
-        exec(compile(code, "<你的程式>", "exec"), g)
+        # 套件的 FutureWarning 之類的警告不要混進學員的輸出
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            exec(compile(code, "<你的程式>", "exec"), g)
     except SystemExit:
         pass
     except BaseException as e:
@@ -79,6 +82,13 @@ self.onmessage = async (ev) => {
       // 先在輸出擷取之外載入，避免「building the font cache」訊息混進學員的輸出
       await py.runPythonAsync('import matplotlib\nmatplotlib.use("AGG")\nimport matplotlib.pyplot');
     }
+    // 機器學習套件第一次 import 要好幾秒，也先在計時之外載入
+    // scikit-learn 需要 scipy，但自動偵測不一定會載入，明確載入比較保險
+    if (/\b(sklearn|xgboost)\b/.test(allCode)) await py.loadPackage(['scipy', 'scikit-learn']);
+    const pre = [];
+    if (/\bsklearn\b/.test(allCode)) pre.push('import sklearn.linear_model, sklearn.model_selection, sklearn.metrics');
+    if (/\bxgboost\b/.test(allCode)) pre.push('import xgboost');
+    if (pre.length) await py.runPythonAsync('import warnings\nwith warnings.catch_warnings():\n    warnings.simplefilter(\"ignore\")\n' + pre.map(l => '    ' + l).join('\n'));
     self.postMessage({ id, status: 'running' });
 
     const runFn = py.globals.get('__hl_run');

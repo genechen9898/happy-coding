@@ -1,13 +1,14 @@
-// Python 課程：8 章、45 關
+// Python 課程：9 章、54 關（第 8 章機器學習在 python-ml.js）
 // code 類關卡：執行學員程式與 solution，比對輸出（cases 會各跑一次，每組是 input() 的回答）
 // quiz 類關卡：questions 全部答對才過關
 const r = String.raw;
+import { mlChapter, mlFiles } from './python-ml.js';
 
 export const pythonCourse = {
   id: 'python',
   name: 'Python',
   runner: 'python',
-  intro: '從第一支程式一路學到資料分析與爬蟲，每章都有一個遊戲情境。',
+  intro: '從第一支程式一路學到資料分析、爬蟲與機器學習，每章都有一個遊戲情境。',
   chapters: [
     {
       no: 0, title: '環境與第一支程式', scene: '開機任務', badge: { icon: '🔌', name: '開機成功' },
@@ -1039,11 +1040,13 @@ print(f"評分最高的類型：{by_genre.index[0]}")`,
         },
       ],
     },
+    mlChapter,
   ],
 };
 
 // 預先放進 Python 虛擬檔案系統的練習資料
 export const pythonFiles = {
+  ...mlFiles,
   'scores.csv': `name,class,subject,score
 小明,A,math,88
 小明,A,english,92

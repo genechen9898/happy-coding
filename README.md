@@ -1,12 +1,15 @@
 # 快樂學程式：Python、SQL 與命令提示字元
 
-在瀏覽器裡就能學 Python（8 章 45 關）和 SQL（9 章 47 關）的互動課程網站。
+在瀏覽器裡就能學 Python（9 章 54 關，含機器學習）、SQL（9 章 47 關）和命令提示字元（6 章 26 關）的互動課程網站。
 
 - 進站先輸入名字，系統發一組專屬 ID（例如 `QWSB-97PN-P4MU`）
 - 紀錄不見、換電腦或換瀏覽器時，輸入 ID 就能找回進度
 - Python 用 [Pyodide](https://pyodide.org) 在瀏覽器執行，支援 numpy、pandas、matplotlib、BeautifulSoup
 - SQL 用 [sql.js](https://sql.js.org)（SQLite）在瀏覽器執行
-- 每關自動批改，常見錯誤（忘了冒號、`= NULL`、WHERE 與 HAVING 混用…）會給專屬提示
+- 每關三步驟：① 學觀念（說明、語法速查、範例）→ ② 確認理解（觀念小檢查，答對才解鎖）→ ③ 動手寫
+- 寫錯時會鼓勵學員再試，並指出「第幾行、哪裡錯、怎麼改」：全形符號、少冒號、縮排、大小寫、拼錯字（你是不是想打 print？）、型別錯誤、SQL 關鍵字拼錯、0 筆結果、多／少幾列、哪一欄的值不對、輸出差在空白／小數／四捨五入…
+- 提示逐步加深：第 1 次只給診斷，第 2 次起加上提示和預期輸出的對照，第 4 次起可以看參考答案
+- 機器學習章節（AI 房仲實驗室）：特徵與標籤、train_test_split、線性回歸、MAE 與 R²、邏輯回歸分類、XGBoost 與特徵重要度，全部用 scikit-learn 和 XGBoost 在瀏覽器裡實際訓練（第一次載入約 30～60 秒）
 - 命令提示字元（cmd）用網頁裡的模擬終端機練習：虛擬資料夾與檔案、`>`／`>>` 重新導向、`|` 管線、`%變數%`、萬用字元；打錯或刪錯按「重設」就復原，不會動到真的電腦
 - 每關都有實線框的「語法速查」表（語法／意思／範例），SQL 關卡會列出用到的資料表，Python 關卡會列出用到的 CSV 檔和測試輸入
 - 手打練習：範例可以「跟著打一次」（逐字顯示對錯，打對才能執行），編輯器與終端機都不能貼上
@@ -23,9 +26,11 @@ js/app.js               畫面、路由、登入流程、過關與徽章
 js/storage.js           存檔：瀏覽器 localStorage + Firebase Firestore
 js/firebase-config.js   ← 貼上你的 Firebase 設定
 js/runners.js           執行與批改（Python / SQL）
+js/feedback.js          錯誤診斷與鼓勵訊息（Python / SQL）
 js/cmd-shell.js         模擬的命令提示字元（虛擬檔案系統與指令）
 js/py-worker.js         在背景執行 Python，無限迴圈 10 秒自動中斷
 js/courses/python.js    Python 課程內容與練習資料
+js/courses/python-ml.js 機器學習章節與 houses.csv、exam.csv
 js/courses/sql.js       SQL 課程內容與練習資料庫
 js/courses/cmd.js       命令提示字元課程
 js/courses/syntax.js    Python 與 SQL 每關的語法速查表
@@ -116,5 +121,7 @@ python -m http.server 8123
 - `check`（SQL）：異動資料或建表的關卡，執行完再用這段查詢比對結果
 - `checks`：規定一定要（或不准）用到的語法，例如 `{ re: 'sep\\s*=', msg: '要用 sep' }`
 - `type: 'quiz'` + `questions`：選擇題關卡
+- `concept`：動手寫之前的觀念小檢查（格式同 `questions`）；沒寫的話會從語法速查表自動出題
+- `hint`：第 2 次答錯起顯示的提示；`timeout`：執行時間上限（毫秒）
 - `syntax`：語法速查表，每列 `[語法, 意思, 範例]`；Python／SQL 寫在 `js/courses/syntax.js`，cmd 直接寫在關卡裡
 - cmd 關卡另有 `setup(sh)`（開始前先準備檔案或切換目錄）、`goal(sh)`（每打一個指令就檢查是否過關）、`solution`（指令陣列，用來自動測試）

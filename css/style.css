@@ -406,6 +406,51 @@ textarea.drill-input { min-height: 130px; border-radius: var(--radius-md); box-s
 }
 @keyframes fall { to { transform: translateY(108vh) rotate(540deg); opacity: .3; } }
 
+/* ---------- 學習三步驟 ---------- */
+.step-label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 10px 0 -4px; }
+.step-no {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; flex: none;
+  background: var(--accent); color: var(--accent-deep); font-weight: 700; font-size: 1.1rem; box-shadow: var(--clay-sm);
+}
+.step-text { font-weight: 700; font-size: 1.15rem; }
+.step-label small { color: var(--muted); font-size: .86rem; flex-basis: 100%; padding-left: 52px; margin-top: -6px; }
+.concept { background: var(--surface); }
+.quiz + .quiz { margin-top: 18px; }
+.quiz > p { margin: 0 0 4px; }
+.quiz-opt code { background: transparent; padding: 0; font-size: .95em; }
+.quiz-why { margin: 8px 0 0; min-height: 0; font-weight: 600; }
+.quiz-why:empty { display: none; }
+.quiz-why.ok { color: var(--mint-deep); }
+.quiz-why.no { color: var(--pink-deep); }
+.locked-card { background: var(--surface-2); box-shadow: var(--clay-dent); color: var(--ink-soft); font-weight: 700; text-align: center; padding: 26px 20px; }
+.locked-card[hidden], .work-area[hidden] { display: none; }
+.work-area { display: flex; flex-direction: column; gap: 20px; }
+.pop-in { animation: pop-in .5s var(--bounce); }
+@keyframes pop-in { from { transform: scale(.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* ---------- 答錯時的輔導 ---------- */
+.v-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.02rem; }
+.v-try { font-size: .78rem; font-weight: 700; padding: 3px 12px; border-radius: 999px; background: var(--surface); color: var(--pink-deep); box-shadow: var(--clay-sm); white-space: nowrap; }
+.diag {
+  margin-top: 14px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface); color: var(--ink);
+  box-shadow: var(--clay-sm); font-weight: 500;
+}
+.diag-title { font-weight: 700; color: var(--pink-deep); }
+.diag p { margin: 8px 0 0; color: var(--ink); font-weight: 500; }
+.diag-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; }
+.diag-ln { font-size: .8rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--pink); color: var(--pink-deep); }
+.diag-line code, .diag-compare code { background: var(--code-bg); color: var(--code-ink); padding: 4px 10px; border-radius: 10px; white-space: pre-wrap; }
+.diag-compare { display: grid; gap: 8px; margin-top: 8px; }
+.diag-compare > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.diag-compare span { font-size: .8rem; font-weight: 700; color: var(--muted); min-width: 3.5em; }
+.diag-fix { background: var(--mint); color: var(--mint-deep) !important; font-weight: 700 !important; padding: 8px 12px; border-radius: var(--radius-sm); }
+.diag-hint { margin: 14px 0 0; padding: 12px 16px; border-radius: var(--radius-md); background: var(--butter); color: var(--butter-deep) !important; font-weight: 700 !important; box-shadow: var(--clay-sm); }
+.verdict.fail details { margin-top: 12px; color: var(--ink); font-weight: 500; }
+.verdict.fail details > summary { color: var(--pink-deep); font-weight: 700; }
+.verdict .peek pre.code { margin-top: 8px; }
+.verdict.soft-hint { background: var(--surface); color: var(--ink); }
+.verdict > p.muted { margin-top: 12px; font-size: .88rem; color: var(--ink-soft); }
+
 /* 手機：語法速查改成一列一張小卡，不用左右捲 */
 @media (max-width: 639.98px) {
   .table-wrap:has(> table.syntax) { max-height: none; overflow: visible; background: transparent; box-shadow: none; }

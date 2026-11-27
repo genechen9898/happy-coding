@@ -1,49 +1,10 @@
 // 執行與批改：Python（Pyodide in Worker）、SQL（sql.js）
 import { pythonFiles } from './courses/python.js';
 import { sqlSeed } from './courses/sql.js';
+import { diagnosePythonError, explainOutputDiff, diagnoseSqlError, explainSqlDiff } from './feedback.js';
 
 const RUN_TIMEOUT_MS = 10000;
 const SQLJS_URL = 'https://cdn.jsdelivr.net/npm/sql.js@1.12.0/dist/';
-
-/* ---------------- 常見錯誤提示（錯誤即教材） ---------------- */
-const PY_HINTS = [
-  [/expected ':'/, '是不是忘了加冒號 : ？if、for、while、def 後面都要冒號。'],
-  [/IndentationError|unexpected indent|expected an indented block/, '縮排有問題：同一個區塊要對齊，冒號後面的那幾行要縮排 4 個空白。'],
-  [/NameError: name '([^']+)' is not defined/, (m) => `「${m[1]}」還沒定義。可能是拼錯字、還沒建立變數，或字串忘了加引號。`],
-  [/can only concatenate str/, '字串不能直接和數字相加，用 str() 轉型，或改用 f-string。'],
-  [/unterminated string|EOL while scanning/, '引號沒有成對，檢查字串的開頭和結尾。'],
-  [/Maybe you meant '==' /, '比較是否相等要用 ==，一個 = 是指定。'],
-  [/not supported between instances of 'str' and 'int'/, 'input() 回傳的是字串，要先用 int() 或 float() 轉成數字再比較。'],
-  [/unsupported operand type\(s\).*'str' and 'int'|'int' and 'str'/, '字串和數字混在一起運算了，記得轉型。'],
-  [/IndexError/, '索引超出範圍了：記得索引從 0 開始，最後一個是 len - 1。'],
-  [/KeyError/, '字典裡沒有這個鍵。可以先用 in 檢查，或用 get(鍵, 預設值)。'],
-  [/ZeroDivisionError/, '除以零了！可以用 if 或 try/except 先處理。'],
-  [/EOFError/, '程式要求輸入的次數比測試資料多，檢查 input() 的數量。'],
-  [/ModuleNotFoundError/, '找不到這個套件，檢查名稱拼字。'],
-  [/AttributeError: 'NoneType'/, '某個值是 None：可能是 sort() 這類直接修改的方法沒有回傳值，或函式忘了 return。'],
-];
-
-const SQL_HINTS = [
-  [/misuse of aggregate/, '聚合函數（COUNT、AVG…）不能放在 WHERE，分組後的條件要用 HAVING。'],
-  [/no such column: ([^\s]+)/, (m) => `找不到欄位「${m[1]}」。可能是拼錯字，或字串忘了加單引號。`],
-  [/no such table: ([^\s]+)/, (m) => `找不到資料表「${m[1]}」，按「查看資料表」確認名稱。`],
-  [/ambiguous column name: ([^\s]+)/, (m) => `「${m[1]}」在多張表都有，前面加上表的別名，例如 s.${m[1]}。`],
-  [/incomplete input/, '指令沒有寫完：檢查括號、引號是否成對。'],
-  [/syntax error/, '語法錯誤：檢查逗號、括號、關鍵字順序（SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY）。'],
-  [/UNIQUE constraint failed/, '違反 UNIQUE：這個值已經存在了。'],
-  [/NOT NULL constraint failed/, '違反 NOT NULL：這個欄位不能空白。'],
-  [/CHECK constraint failed/, '違反 CHECK 條件。'],
-  [/already exists/, '這個名稱已經存在。'],
-];
-
-function hintFor(table, text) {
-  if (!text) return null;
-  for (const [re, msg] of table) {
-    const m = text.match(re);
-    if (m) return typeof msg === 'function' ? msg(m) : msg;
-  }
-  return null;
-}
 
 /* ---------------- 規則檢查（必須用到某語法） ---------------- */
 function runChecks(level, code, flags = '') {
@@ -80,7 +41,7 @@ class PythonRunner {
     this.pending.clear();
   }
 
-  send(msg, onStatus) {
+  send(msg, onStatus, timeoutMs = RUN_TIMEOUT_MS) {
     this.ensure();
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
@@ -91,7 +52,7 @@ class PythonRunner {
           this.pending.delete(id);
           reject(new Error('TIMEOUT'));
           this.reset();
-        }, RUN_TIMEOUT_MS);
+        }, timeoutMs);
       };
       this.pending.set(id, p);
       this.worker.postMessage({ id, files: pythonFiles, ...msg });
@@ -108,7 +69,7 @@ export const pythonLoaded = () => py.loaded;
 const norm = (s) => (s || '').replace(/\r/g, '').split('\n').map(l => l.replace(/\s+$/, '')).join('\n').replace(/\n+$/, '');
 const expectedCache = new Map();
 
-export async function gradePython(level, code, onStatus) {
+export async function gradePython(level, code, onStatus, attempt = 1) {
   const cases = level.cases || [[]];
   const key = level.no;
   const needExpected = !expectedCache.has(key);
@@ -118,13 +79,13 @@ export async function gradePython(level, code, onStatus) {
   onStatus?.('loading');
   let data;
   try {
-    data = await py.send({ type: 'run', runs }, onStatus);
+    data = await py.send({ type: 'run', runs }, onStatus, level.timeout || RUN_TIMEOUT_MS);
     py.loaded = true;
   } catch (e) {
     if (e.message === 'TIMEOUT') {
-      return { pass: false, display: [{ kind: 'error', text: `執行超過 ${RUN_TIMEOUT_MS / 1000} 秒，已自動中斷。` }], reason: '可能是無限迴圈：檢查 while 的條件是否會變成 False，或有沒有 break。' };
+      return { pass: false, display: [{ kind: 'error', text: `執行超過 ${(level.timeout || RUN_TIMEOUT_MS) / 1000} 秒，已自動中斷。` }], diags: [{ title: '程式跑太久，被自動停下來了', detail: '最常見的原因是「無限迴圈」：while 的條件永遠是 True，或迴圈裡忘了讓變數改變。', fix: '檢查 while 的條件會不會變成 False，或在適當的地方加 break。' }] };
     }
-    return { pass: false, display: [{ kind: 'error', text: '執行環境載入失敗：' + e.message }], reason: '請確認網路連線後重新整理頁面。' };
+    return { pass: false, display: [{ kind: 'error', text: '執行環境載入失敗：' + e.message }], diags: [{ title: '執行環境沒有載入成功', detail: '可能是網路不穩。', fix: '確認網路連線後重新整理頁面。' }] };
   }
 
   const userRes = data.results.slice(0, cases.length);
@@ -137,7 +98,7 @@ export async function gradePython(level, code, onStatus) {
   // 語法錯誤每組測試都一樣，只顯示一次
   if (userRes[0]?.err && /SyntaxError|IndentationError/.test(userRes[0].err)) {
     display.push({ kind: 'error', text: userRes[0].err });
-    return { pass: false, display, reason: hintFor(PY_HINTS, userRes[0].err) || '語法錯誤，看看是哪一行。' };
+    return { pass: false, display, diags: diagnosePythonError(code, userRes[0].err) };
   }
   userRes.forEach((r, i) => {
     const label = cases.length > 1 ? `測試 ${i + 1}${cases[i].length ? `（輸入：${cases[i].join('、')}）` : ''}` : null;
@@ -146,21 +107,26 @@ export async function gradePython(level, code, onStatus) {
     r.images.forEach(b64 => display.push({ kind: 'image', src: 'data:image/png;base64,' + b64 }));
   });
 
-  const firstErr = userRes.find(r => r.err);
-  if (firstErr) {
-    return { pass: false, display, reason: hintFor(PY_HINTS, firstErr.err) || level.hint || '程式執行時出錯了，看看錯誤訊息是哪一行。' };
+  const errIdx = userRes.findIndex(r => r.err);
+  if (errIdx >= 0) {
+    const diags = diagnosePythonError(code, userRes[errIdx].err);
+    if (cases.length > 1 && cases[errIdx].length) diags[0].detail = `用「${cases[errIdx].join('、')}」測試時出錯。` + diags[0].detail;
+    return { pass: false, display, diags };
   }
   const ruleMsg = runChecks(level, code);
   for (let i = 0; i < cases.length; i++) {
     if (norm(userRes[i].out) !== norm(expected[i])) {
-      return {
-        pass: false, display,
-        reason: (cases.length > 1 ? `測試 ${i + 1} 的輸出和預期不同。` : '輸出和預期不同。') + (level.hint ? ' 提示：' + level.hint : ''),
-        expected: expected[i],
-      };
+      const d = explainOutputDiff(userRes[i].out, expected[i], attempt);
+      const diags = [d];
+      if (cases.length > 1) {
+        d.title = `測試 ${i + 1}${cases[i].length ? `（輸入 ${cases[i].join('、')}）` : ''}：` + d.title;
+        const okOthers = cases.map((_, k) => k).filter(k => k !== i && norm(userRes[k].out) === norm(expected[k]));
+        if (okOthers.length) diags.push({ title: '有的測試對、有的不對', detail: '程式對某些輸入是對的，換一組輸入就錯了。可能是有一種情況沒考慮到（例如 if 的邊界：>= 還是 >），或是把答案直接寫死在程式裡。' });
+      }
+      return { pass: false, display, diags, expected: expected[i] };
     }
   }
-  if (ruleMsg) return { pass: false, display, reason: '輸出正確！不過這關的規定：' + ruleMsg };
+  if (ruleMsg) return { pass: false, display, diags: [{ title: '輸出正確！不過還差一個規定', detail: ruleMsg, fix: '這關是要練習這個語法，照規定改寫一下就過關了。' }] };
   return { pass: true, display };
 }
 
@@ -219,7 +185,7 @@ function sameSets(a, b, opts) {
   return normRows(a, opts) === normRows(b, opts);
 }
 
-export async function gradeSql(level, code) {
+export async function gradeSql(level, code, attempt = 1) {
   const SQL = await loadSql();
   const user = execAll(SQL, code, level.check);
   const exp = execAll(SQL, level.solution, level.check);
@@ -230,8 +196,7 @@ export async function gradeSql(level, code) {
   if (user.checkResults) user.checkResults.forEach(set => display.push({ kind: 'table', set, label: '檢查結果' }));
   if (user.error) {
     display.push({ kind: 'error', text: user.error });
-    const nullHint = /=\s*NULL/i.test(code) ? '= NULL 永遠不成立，要用 IS NULL。' : null;
-    return { pass: false, display, reason: hintFor(SQL_HINTS, user.error) || nullHint || level.hint || 'SQL 執行出錯了。' };
+    return { pass: false, display, diags: diagnoseSqlError(code, user.error) };
   }
 
   let pass;
@@ -245,15 +210,15 @@ export async function gradeSql(level, code) {
   }
 
   if (!pass) {
-    let reason = level.check ? '資料表最後的樣子和預期不同。' : '查詢結果和預期不同。';
-    if (/=\s*NULL/i.test(code)) reason += ' 注意：= NULL 永遠不成立，要用 IS NULL。';
-    if (level.compareColumns) reason += ' 這關也會檢查欄位名稱（別名）。';
-    if (level.hint) reason += ' 提示：' + level.hint;
     const expSet = level.check ? exp.checkResults?.at(-1) : exp.results.at(-1);
-    return { pass: false, display, reason, expectedSet: expSet };
+    const userSet = level.check ? user.checkResults?.at(-1) : user.results.at(-1);
+    const ordered = /ORDER\s+BY/i.test(level.check || level.solution);
+    const diags = [explainSqlDiff(userSet, expSet, { ordered, compareColumns: !!level.compareColumns && !level.check, isCheck: !!level.check, code })];
+    if (/=\s*NULL/i.test(code)) diags.unshift({ title: '「= NULL」永遠不會成立', detail: 'NULL 代表「不知道」，不能用等號比較。', fix: '改成 IS NULL（不是空的用 IS NOT NULL）' });
+    return { pass: false, display, diags, expectedSet: expSet };
   }
   const ruleMsg = runChecks(level, code, 'i');
-  if (ruleMsg) return { pass: false, display, reason: '結果正確！不過這關的規定：' + ruleMsg };
+  if (ruleMsg) return { pass: false, display, diags: [{ title: '結果正確！不過還差一個規定', detail: ruleMsg, fix: '這關是要練習這個語法，照規定改寫一下就過關了。' }] };
   return { pass: true, display };
 }
 

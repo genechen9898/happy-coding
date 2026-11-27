@@ -5,6 +5,7 @@ import { pySyntax, sqlSyntax } from './courses/syntax.js';
 import * as store from './storage.js';
 import { gradePython, gradeSql, warmupPython, warmupSql, schemaInfo, previewTables, seedTableNames, runPythonFree, runSqlFree } from './runners.js';
 import { CmdShell } from './cmd-shell.js';
+import { cheer, closest } from './feedback.js';
 
 const COURSES = { python: pythonCourse, sql: sqlCourse, cmd: cmdCourse };
 const SYNTAX = { python: pySyntax, sql: sqlSyntax };
@@ -442,6 +443,130 @@ function outputHtml(items) {
   }).join('');
 }
 
+/* ---------------- ② 確認理解：答對才開放動手寫 ---------------- */
+const CONCEPT_KEY = 'hl.concept';
+function conceptSet() { try { return new Set(JSON.parse(localStorage.getItem(CONCEPT_KEY) || '[]')); } catch { return new Set(); } }
+const conceptPassed = (key) => conceptSet().has(`${profile.id}|${key}`);
+function markConceptPassed(key) { const s = conceptSet(); s.add(`${profile.id}|${key}`); localStorage.setItem(CONCEPT_KEY, JSON.stringify([...s])); }
+
+// 固定種子的亂數：同一關每次出的選項順序都一樣
+function seeded(str) {
+  let h = 2166136261;
+  for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 10000) / 10000; };
+}
+function shuffle(arr, rnd) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const syntaxRows = (course, lv) => (lv.syntax || SYNTAX[course.id]?.[lv.no] || []).filter(r => r[0] && r[1]);
+
+// 沒有手寫題目的關卡，從語法速查表自動出兩題：「意思 → 語法」和「語法 → 意思」
+function conceptQuestions(course, lv) {
+  if (lv.concept) return lv.concept;
+  const rows = syntaxRows(course, lv);
+  if (!rows.length) return [];
+  const list = allLevels(course).map(x => x.lv);
+  const i = list.indexOf(lv);
+  const near = list.slice(Math.max(0, i - 5), i + 6).filter(x => x !== lv).flatMap(x => syntaxRows(course, x));
+  const rnd = seeded(course.id + lv.no);
+  const make = (row, field) => {
+    const other = 1 - field;
+    const seen = new Set([row[field]]);
+    const pool = [];
+    for (const r of [...shuffle(rows, rnd), ...shuffle(near, rnd)]) {
+      if (seen.has(r[field]) || r[other] === row[other]) continue;
+      seen.add(r[field]); pool.push(r);
+      if (pool.length === 3) break;
+    }
+    if (!pool.length) return null;
+    const opts = shuffle([row, ...pool], rnd);
+    return {
+      q: field === 0 ? `想要「${row[1]}」，要用哪一個？` : `「${row[0]}」是什麼意思？`,
+      code: field === 0,
+      options: opts.map(r => r[field]),
+      answer: opts.indexOf(row),
+      why: `${row[0]}：${row[1]}${row[2] ? `（例如 ${row[2]}）` : ''}`,
+      wrong: opts.map(r => (r === row ? '' : field === 0 ? `「${r[0]}」是用來${r[1]}，不是這題要的。` : `這是「${r[0]}」的意思喔。`)),
+    };
+  };
+  const second = rows.length > 1 ? rows[1 + Math.floor(rnd() * (rows.length - 1))] : rows[0];
+  return [make(rows[0], 0), make(second, 1)].filter(Boolean);
+}
+
+function quizHtml(questions) {
+  return questions.map((q, qi) => `
+    <div class="quiz" data-q="${qi}">
+      <p><b>${qi + 1}. ${esc(q.q)}</b></p>
+      <div class="quiz-opts">${q.options.map((o, oi) => `<button type="button" class="quiz-opt" data-o="${oi}">${q.code ? `<code>${esc(o)}</code>` : esc(o)}</button>`).join('')}</div>
+      <p class="quiz-why"></p>
+    </div>`).join('');
+}
+
+function setupQuizIn(root, questions, onAllCorrect) {
+  const answered = new Set();
+  root.querySelectorAll('.quiz').forEach(qEl => {
+    const q = questions[+qEl.dataset.q];
+    const why = qEl.querySelector('.quiz-why');
+    qEl.querySelectorAll('.quiz-opt').forEach(btn => btn.onclick = () => {
+      const o = +btn.dataset.o;
+      qEl.querySelectorAll('.quiz-opt').forEach(b => b.classList.remove('right', 'wrong'));
+      if (o === q.answer) {
+        btn.classList.add('right');
+        why.className = 'quiz-why ok';
+        why.textContent = '答對了！' + q.why;
+        answered.add(qEl.dataset.q);
+        if (answered.size === questions.length) onAllCorrect();
+      } else {
+        btn.classList.add('wrong');
+        why.className = 'quiz-why no';
+        why.textContent = (q.wrong?.[o] ? q.wrong[o] + ' ' : '') + '再想想看，可以回頭看上面的說明和語法速查。';
+        answered.delete(qEl.dataset.q);
+      }
+    });
+  });
+}
+
+const stepLabel = (n, text, sub) => `<div class="step-label"><span class="step-no">${n}</span><span class="step-text">${text}</span><small>${sub}</small></div>`;
+
+/* ---------------- 答錯時的輔導 ---------------- */
+const attempts = new Map(); // 每關這次打開後錯了幾次：錯越多次，給的提示越多
+
+function failHtml(diags, attempt, lv, extra = {}) {
+  const items = diags.map(d => `<div class="diag">
+      <div class="diag-title">🔍 ${esc(d.title)}</div>
+      ${d.line ? `<div class="diag-line"><span class="diag-ln">第 ${d.line} 行</span>${d.code ? `<code>${esc(d.code)}</code>` : ''}${extra.canJump ? `<button class="link-btn jump-line" data-line="${d.line}" type="button">跳到這一行</button>` : ''}</div>` : ''}
+      ${d.compare ? `<div class="diag-compare"><div><span>你印出</span><code>${esc(d.compare.yours)}</code></div>${d.compare.expected != null ? `<div><span>應該是</span><code>${esc(d.compare.expected)}</code></div>` : ''}</div>` : ''}
+      ${d.detail ? `<p>${esc(d.detail)}</p>` : ''}
+      ${d.fix ? `<p class="diag-fix">✏️ 怎麼改：${esc(d.fix)}</p>` : ''}
+    </div>`).join('');
+  const hint = attempt >= 2 && lv.hint ? `<p class="diag-hint">💡 提示：${esc(lv.hint)}</p>` : '';
+  let more = '';
+  if (attempt >= 2 && extra.expected !== undefined) more += `<details><summary>看看預期的完整輸出</summary><pre class="output">${esc(extra.expected)}</pre></details>`;
+  if (attempt >= 2 && extra.expectedSet) more += `<details><summary>看看預期的結果</summary><div class="table-wrap">${tableHtml(extra.expectedSet, 'grid')}</div></details>`;
+  if (attempt >= 4 && extra.solution) more += `<details class="peek"><summary>還是卡住？看參考答案（看懂後關掉，自己打一次）</summary><pre class="code">${esc(extra.solution)}</pre></details>`;
+  let next = '';
+  if (attempt === 1 && lv.hint) next = '再錯一次會出現提示 💡';
+  else if (attempt === 3 && extra.solution) next = '再試一次！如果還是不行，就可以看參考答案。';
+  return `<div class="verdict fail">
+    <div class="v-head"><span>${cheer(attempt)}</span><span class="v-try">第 ${attempt} 次嘗試</span></div>
+    ${items}${hint}${more}${next ? `<p class="muted">${next}</p>` : ''}
+  </div>`;
+}
+
+// 在編輯器裡選取第 n 行，方便學員直接修改
+function jumpToLine(editor, n) {
+  const lines = editor.value.split('\n');
+  const start = lines.slice(0, n - 1).reduce((a, l) => a + l.length + 1, 0);
+  const end = start + (lines[n - 1] || '').length;
+  editor.focus();
+  editor.setSelectionRange(start, end);
+  const lh = parseFloat(getComputedStyle(editor).lineHeight) || 24;
+  editor.scrollTop = Math.max(0, (n - 3) * lh);
+  editor.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
 /* ---------------- 關卡頁 ---------------- */
 function renderLevel(course, ch, lv) {
   updateTopbar(course.id);
@@ -452,17 +577,14 @@ function renderLevel(course, ch, lv) {
   const done = isDone(course.id, lv);
   const isQuiz = lv.type === 'quiz';
   const lang = { sql: 'SQL', python: 'Python', cmd: 'cmd' }[course.runner];
+  const concept = isQuiz ? [] : conceptQuestions(course, lv);
+  const unlocked = done || !concept.length || conceptPassed(key);
 
   let workHtml;
   if (isQuiz) {
     workHtml = `
-    <section class="card task"><h3>小測驗 ${done ? '<span class="ok-text">✓ 已過關</span>' : ''}</h3>
-      ${lv.questions.map((q, qi) => `
-        <div class="quiz" data-q="${qi}" style="margin-bottom:16px">
-          <p><b>${qi + 1}. ${esc(q.q)}</b></p>
-          <div class="quiz-opts">${q.options.map((o, oi) => `<button type="button" class="quiz-opt" data-o="${oi}">${esc(o)}</button>`).join('')}</div>
-          <p class="quiz-why muted" style="margin-top:6px"></p>
-        </div>`).join('')}
+    <section class="card task" id="quizCard"><h3>小測驗 ${done ? '<span class="ok-text">✓ 已過關</span>' : ''}</h3>
+      ${quizHtml(lv.questions)}
     </section>`;
   } else if (course.runner === 'cmd') {
     workHtml = `
@@ -504,11 +626,17 @@ function renderLevel(course, ch, lv) {
           </div>
           <span class="crumb">${levelXp(lv)} XP</span>
         </div>
+        ${stepLabel(1, '學觀念', '先看懂說明、語法和範例')}
         <section class="card">${lv.explain}</section>
         ${syntaxCard(course, lv)}
         ${dataCardShell(course, lv)}
         ${exampleCard(course, lv)}
-        ${workHtml}
+        ${isQuiz ? `${stepLabel(2, '小測驗', '全部答對就過關')}${workHtml}` : `
+        ${concept.length ? `${stepLabel(2, '確認理解', '答對才能開始寫，確定你真的懂了')}
+        <section class="card concept" id="conceptCard"><h3>觀念小檢查 ${unlocked ? '<span class="ok-text">✓ 已通過</span>' : ''}</h3>${quizHtml(concept)}</section>` : ''}
+        ${stepLabel(concept.length ? 3 : 2, '動手寫', course.runner === 'cmd' ? '在終端機親手打指令' : '自己一個字一個字打出來')}
+        <section class="card locked-card" id="lockedCard" ${unlocked ? 'hidden' : ''}>🔒 先通過上面的「觀念小檢查」，這裡就會打開，換你動手寫！</section>
+        <div class="work-area" id="workArea" ${unlocked ? '' : 'hidden'}>${workHtml}</div>`}
         <div id="verdict"></div>
         <div class="nav-buttons">
           ${prev ? `<a class="btn ghost" href="#/${course.id}/${prev.no}">← ${prev.no} ${esc(prev.title)}</a>` : '<span></span>'}
@@ -537,30 +665,24 @@ function renderLevel(course, ch, lv) {
       ${next ? `<p><a href="#/${course.id}/${next.no}">前往下一關：${next.no} ${esc(next.title)} →</a></p>` : `<p>你完成了整個 ${course.name} 課程！</p>`}</div>`;
   };
 
-  if (isQuiz) return setupQuiz(lv, onPass);
+  if (isQuiz) return setupQuizIn($('#quizCard'), lv.questions, onPass);
+  if (concept.length) {
+    setupQuizIn($('#conceptCard'), concept, () => {
+      if (!$('#workArea').hidden) return;
+      markConceptPassed(key);
+      $('#conceptCard h3').insertAdjacentHTML('beforeend', ' <span class="ok-text">✓ 已通過</span>');
+      $('#lockedCard').hidden = true;
+      $('#workArea').hidden = false;
+      $('#workArea').classList.add('pop-in');
+      toast('觀念 OK！換你動手寫 ✍️');
+      setTimeout(() => {
+        $('#workArea').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        ($('#editor') || $('#termInput'))?.focus({ preventScroll: true });
+      }, 400);
+    });
+  }
   if (course.runner === 'cmd') return setupTerminal(lv, onPass);
   setupEditor(course, lv, key, onPass);
-}
-
-function setupQuiz(lv, onPass) {
-  const answered = new Set();
-  document.querySelectorAll('.quiz').forEach(qEl => {
-    const q = lv.questions[+qEl.dataset.q];
-    qEl.querySelectorAll('.quiz-opt').forEach(btn => btn.onclick = () => {
-      const o = +btn.dataset.o;
-      qEl.querySelectorAll('.quiz-opt').forEach(b => b.classList.remove('right', 'wrong'));
-      if (o === q.answer) {
-        btn.classList.add('right');
-        qEl.querySelector('.quiz-why').textContent = '答對了！' + q.why;
-        answered.add(qEl.dataset.q);
-        if (answered.size === lv.questions.length) onPass();
-      } else {
-        btn.classList.add('wrong');
-        qEl.querySelector('.quiz-why').textContent = '再想想看～';
-        answered.delete(qEl.dataset.q);
-      }
-    });
-  });
 }
 
 /* ---------------- cmd 終端機 ---------------- */
@@ -568,7 +690,7 @@ function setupTerminal(lv, onPass) {
   let sh;
   const out = $('#termOut'), input = $('#termInput'), promptEl = $('#termPrompt'), body = $('#termBody');
   const hist = [];
-  let hIdx = 0, passed = false;
+  let hIdx = 0, passed = false, tries = 0, fails = 0;
   const write = (text) => { out.textContent += text; body.scrollTop = body.scrollHeight; };
   const start = () => {
     sh = new CmdShell();
@@ -595,8 +717,15 @@ function setupTerminal(lv, onPass) {
       promptEl.textContent = sh.prompt();
       body.scrollTop = body.scrollHeight;
       if (!passed && lv.goal(sh)) { passed = true; onPass(); }
-      else if (!passed && sh.history.at(-1)?.error && lv.hint) {
-        $('#verdict').innerHTML = `<div class="verdict fail">指令出錯了，看看上面的錯誤訊息。<p>提示：${esc(lv.hint)}</p></div>`;
+      else if (!passed && line.trim()) {
+        const last = sh.history.at(-1);
+        tries++;
+        if (last?.error) {
+          fails++;
+          $('#verdict').innerHTML = failHtml(cmdDiagnose(line, last.output || r.output || ''), fails, lv, { solution: lv.solution?.join('\n') });
+        } else if (tries >= 5 && lv.hint && !$('#verdict .soft-hint')) {
+          $('#verdict').innerHTML = `<div class="verdict soft-hint"><div class="v-head"><span>指令都有成功執行，但還沒完成挑戰，再讀一次題目吧！</span></div><p class="diag-hint">💡 提示：${esc(lv.hint)}</p></div>`;
+        }
       }
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
@@ -619,7 +748,30 @@ function setupTerminal(lv, onPass) {
       e.preventDefault(); out.textContent = '';
     }
   });
-  setTimeout(() => input.focus(), 50);
+}
+
+const CMD_NAMES = ['help', 'cls', 'ver', 'whoami', 'hostname', 'echo', 'cd', 'dir', 'tree', 'mkdir', 'md', 'rmdir', 'rd', 'type', 'copy', 'move', 'ren', 'rename', 'del', 'erase', 'find', 'sort', 'more', 'set', 'date', 'time', 'ipconfig', 'ping', 'where', 'exit'];
+const FW_RE = /[（）：，；＝“”‘’［］｛｝　＋－＊／＜＞．＂＼％]/;
+function cmdDiagnose(line, out) {
+  const diags = [];
+  const fw = line.match(FW_RE);
+  if (fw) diags.push({ title: `指令裡有全形符號「${fw[0] === '　' ? '全形空白' : fw[0]}」`, detail: '指令、路徑、參數的符號都要用半形（英文輸入法）。檔名可以是中文，但符號不行。', fix: '切換到英文輸入法，重新打這個符號。' });
+  let m;
+  if ((m = out.match(/'([^']+)' 不是內部或外部命令/))) {
+    const guess = closest(m[1], CMD_NAMES);
+    diags.push({ title: `「${m[1]}」不是指令`, detail: '指令名稱可能拼錯了，或前面多了空白以外的符號。', fix: guess ? `你是不是想打 ${guess}？` : '輸入 help 看看有哪些指令。' });
+  } else if (/系統找不到指定的(路徑|檔案)/.test(out)) {
+    diags.push({ title: '找不到這個檔案或資料夾', detail: '檢查名稱有沒有拼錯，還有你現在在哪個資料夾（看 > 前面的路徑）。先打 dir 看看這裡有什麼。', fix: '打名稱的前幾個字再按 Tab，會自動補完，就不會打錯。' });
+  } else if (/指令語法不正確/.test(out)) {
+    diags.push({ title: '指令的格式不對', detail: '這個指令後面可能少了參數（例如要給檔名或資料夾名稱）。', fix: '對照上面的「語法速查」，看這個指令後面要接什麼。' });
+  } else if (/目錄不是空的/.test(out)) {
+    diags.push({ title: 'rmdir 只能刪除空的資料夾', detail: '資料夾裡還有檔案。', fix: '先用 del 刪掉裡面的檔案，或用 rmdir /s /q 資料夾（連內容一起刪，在真的電腦上要非常小心）。' });
+  } else if (/已經存在/.test(out)) {
+    diags.push({ title: '這個名稱已經存在了', detail: '同一個資料夾裡不能有兩個同名的檔案或資料夾。', fix: '換一個名稱，或先用 dir 確認現在有哪些東西。' });
+  } else if (!diags.length) {
+    diags.push({ title: '這個指令沒有執行成功', detail: `系統回應：${out.trim()}`, fix: '對照「語法速查」檢查指令的寫法。' });
+  }
+  return diags;
 }
 
 /* ---------------- Python / SQL 編輯器 ---------------- */
@@ -672,26 +824,27 @@ function setupEditor(course, lv, key, onPass) {
     const btn = $('#runBtn'), status = $('#runStatus');
     btn.disabled = true;
     profile.code[key] = editor.value; save();
-    status.textContent = course.runner === 'python' ? '準備 Python 環境中（第一次需要 10～30 秒）…' : '執行中…';
+    status.textContent = course.runner !== 'python' ? '執行中…' : lv.timeout ? '準備機器學習環境中（第一次需要 30～60 秒）…' : '準備 Python 環境中（第一次需要 10～30 秒）…';
+    const attempt = (attempts.get(key) || 0) + 1;
     let res;
     try {
       res = course.runner === 'python'
-        ? await gradePython(lv, editor.value, s => { if (s === 'running') status.textContent = '執行中…'; })
-        : await gradeSql(lv, editor.value);
+        ? await gradePython(lv, editor.value, s => { if (s === 'running') status.textContent = lv.timeout ? '訓練模型中…' : '執行中…'; }, attempt)
+        : await gradeSql(lv, editor.value, attempt);
     } catch (e) {
-      res = { pass: false, display: [{ kind: 'error', text: String(e.message || e) }], reason: '執行環境出了問題，請重新整理頁面再試。' };
+      res = { pass: false, display: [{ kind: 'error', text: String(e.message || e) }], diags: [{ title: '執行環境出了問題', detail: '這不是你的錯！', fix: '重新整理頁面再試一次。' }] };
     }
     running = false;
     btn.disabled = false;
     status.textContent = '';
     $('#outCard').hidden = false;
     $('#outBody').innerHTML = outputHtml(res.display);
-    if (res.pass) onPass();
+    if (res.pass) { attempts.delete(key); onPass(); }
     else {
-      let extra = '';
-      if (res.expected !== undefined) extra = `<details style="margin-top:6px"><summary>看看預期的輸出</summary><pre class="output">${esc(res.expected)}</pre></details>`;
-      if (res.expectedSet) extra = `<details style="margin-top:6px"><summary>看看預期的結果</summary><div class="table-wrap">${tableHtml(res.expectedSet, 'grid')}</div></details>`;
-      $('#verdict').innerHTML = `<div class="verdict fail">還差一點！<p>${esc(res.reason)}</p>${extra}</div>`;
+      attempts.set(key, attempt);
+      $('#verdict').innerHTML = failHtml(res.diags || [], attempt, lv, { expected: res.expected, expectedSet: res.expectedSet, solution: lv.solution, canJump: true });
+      $('#verdict').querySelectorAll('.jump-line').forEach(b => b.onclick = () => jumpToLine(editor, +b.dataset.line));
+      $('#verdict').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }
   $('#runBtn').onclick = run;
