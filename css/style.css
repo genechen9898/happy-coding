@@ -152,8 +152,8 @@ code, kbd {
   background: var(--surface-2); box-shadow: var(--clay-dent);
 }
 .course-tabs a {
-  flex: 1 1 0; min-width: 0; min-height: var(--tap); display: grid; place-items: center;
-  padding: 6px 8px; border-radius: var(--radius-md); text-decoration: none; color: var(--muted);
+  flex: 1 1 auto; min-width: 0; min-height: var(--tap); display: grid; place-items: center;
+  padding: 6px 10px; border-radius: var(--radius-md); text-decoration: none; color: var(--muted);
   font-size: .95rem; white-space: nowrap; transition: transform .35s var(--bounce), background .2s;
 }
 .course-tabs a.active { box-shadow: var(--clay-sm); }

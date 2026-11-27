@@ -40,6 +40,18 @@
     <div class="modal-body" id="profileBody"></div>
   </dialog>
 
+  <!-- 確認視窗（不用瀏覽器內建 confirm，有些 App 內建瀏覽器會擋掉） -->
+  <dialog id="confirmDlg" class="modal">
+    <div class="modal-body">
+      <h2 id="confirmTitle"></h2>
+      <p id="confirmMsg"></p>
+      <div class="row">
+        <button class="btn ghost" type="button" id="confirmNo">取消</button>
+        <button class="btn" type="button" id="confirmYes">確定</button>
+      </div>
+    </div>
+  </dialog>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="syncBadge" class="sync-badge" title="存檔狀態"></div>
 

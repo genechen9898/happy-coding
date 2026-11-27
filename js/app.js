@@ -124,6 +124,22 @@ async function copyText(text) {
   catch { toast('請手動選取並複製'); }
 }
 
+// 網站自己的確認視窗，回傳 true／false（不用瀏覽器內建 confirm，有些 App 內建瀏覽器會擋掉）
+function askConfirm(title, message, yesLabel = '確定') {
+  const dlg = $('#confirmDlg');
+  $('#confirmTitle').textContent = title;
+  $('#confirmMsg').innerHTML = message;
+  $('#confirmYes').textContent = yesLabel;
+  return new Promise(resolve => {
+    const done = (v) => { dlg.close(); resolve(v); };
+    $('#confirmYes').onclick = () => done(true);
+    $('#confirmNo').onclick = () => done(false);
+    dlg.oncancel = (e) => { e.preventDefault(); done(false); };
+    dlg.showModal();
+    $('#confirmNo').focus();
+  });
+}
+
 // 手打練習：編輯器、跟打區、終端機都不能貼上
 function noPaste(el) {
   const block = (e) => { e.preventDefault(); toast('自己動手打一次，才會真的記住喔！'); };
@@ -238,8 +254,9 @@ function showProfile() {
     </div>`;
   $('#pCopy').onclick = () => copyText(profile.id);
   $('#pClose').onclick = () => profileDlg.close();
-  $('#pSwitch').onclick = () => {
-    if (!confirm(`切換前請確認已記下 ID：${profile.id}\n\n確定要切換嗎？`)) return;
+  $('#pSwitch').onclick = async () => {
+    const ok = await askConfirm('換人／用其他 ID', `切換後要用 ID 才能回到這份紀錄，請先記下：<span class="id-box" style="display:block;margin-top:10px">${esc(profile.id)}</span>`, '確定切換');
+    if (!ok) return;
     store.flush(profile);
     store.signOut();
     profile = null;
@@ -614,7 +631,8 @@ function setupEditor(course, lv, key, onPass) {
   let codeTimer = null;
   editor.addEventListener('input', () => {
     clearTimeout(codeTimer);
-    codeTimer = setTimeout(() => { profile.code[key] = editor.value; save(); }, 800);
+    const owner = profile;
+    codeTimer = setTimeout(() => { if (profile !== owner) return; profile.code[key] = editor.value; save(); }, 800);
   });
   editor.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); return; }
@@ -630,8 +648,8 @@ function setupEditor(course, lv, key, onPass) {
       document.execCommand('insertText', false, '\n' + indent);
     }
   });
-  $('#resetCode').onclick = () => {
-    if (editor.value !== starter && !confirm('要把程式碼重設成一開始的樣子嗎？')) return;
+  $('#resetCode').onclick = async () => {
+    if (editor.value !== starter && !await askConfirm('重設程式碼', '要把程式碼重設成一開始的樣子嗎？你打的內容會清掉。', '重設')) return;
     editor.value = starter;
     profile.code[key] = starter; save();
   };
