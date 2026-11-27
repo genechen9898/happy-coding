@@ -10,7 +10,9 @@ service cloud.firestore {
       // 名字：1～20 字，不能有 HTML 特殊字元與控制字元（防止塞入程式碼）
       function validName(n) {
         return n is string && n.size() > 0 && n.size() <= 20
-          && !n.matches('(?s).*[<>&"\'`\\\\\\x00-\\x1F\\x7F].*');
+          && !n.matches('(?s).*[<>&`[:cntrl:]].*')
+          && !n.matches("(?s).*'.*")
+          && !n.matches('(?s).*".*');
       }
       // 時間戳記：數字，且不能比伺服器時間晚超過 1 天
       function validTime(t) {
