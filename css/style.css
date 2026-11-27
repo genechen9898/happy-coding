@@ -310,8 +310,14 @@ table.grid th, table.result th, .card table th { background: var(--grid-head); c
 table.grid tbody tr:nth-child(even) td { background: var(--grid-zebra); }
 table.grid:not(.syntax) td { white-space: nowrap; }
 table.syntax { width: 100%; }
+.table-wrap:has(> table.syntax), .table-wrap:has(> table.compare) { max-height: none; }
 table.syntax td:first-child code { white-space: nowrap; }
-table.syntax td:nth-child(2) { min-width: 130px; }
+table.syntax td:nth-child(2) { min-width: 200px; }
+table.syntax td:nth-child(3) { min-width: 180px; }
+table.syntax td { vertical-align: top; }
+.syn-def { display: block; margin-top: 4px; font-size: .92em; color: var(--ink-soft); line-height: 1.6; }
+.syn-life { color: var(--ink-soft); line-height: 1.6; }
+table.grid.compare td { white-space: normal; min-width: 110px; }
 i.null { color: var(--muted); }
 .card details { margin-top: 12px; }
 .card details > summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; gap: 6px; }

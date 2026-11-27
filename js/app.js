@@ -7,6 +7,7 @@ import { gradePython, gradeSql, warmupPython, warmupSql, schemaInfo, previewTabl
 import { CmdShell } from './cmd-shell.js';
 import { cheer, closest } from './feedback.js';
 import { kidTips, glossary } from './courses/kid.js';
+import { plain, extraRows } from './courses/plain.js';
 
 // 防止網站被別人用 iframe 嵌入，誘騙學生點擊（點擊劫持）
 if (window.top !== window.self) {
@@ -423,12 +424,25 @@ function renderSidebar(course, current) {
   }).join('');
 }
 
+// 這關的語法列：原本的速查表 + 補充的語法
+function levelRows(course, lv) {
+  return [...(lv.syntax || SYNTAX[course.id]?.[lv.no] || []), ...(extraRows[course.id]?.[lv.no] || [])];
+}
+
 function syntaxCard(course, lv) {
-  const rows = lv.syntax || SYNTAX[course.id]?.[lv.no];
-  if (!rows?.length) return '';
-  const body = rows.map(([s, m, ex]) => `<tr><td data-label="語法"><code>${esc(s)}</code></td><td data-label="意思">${esc(m)}</td><td data-label="範例">${ex ? `<code>${esc(ex)}</code>` : ''}</td></tr>`).join('');
+  const rows = levelRows(course, lv);
+  if (!rows.length) return '';
+  const dict = plain[course.id] || {};
+  const body = rows.map(([s, m, ex]) => {
+    const [def, life] = dict[s] || [];
+    return `<tr><td data-label="語法"><code>${esc(s)}</code></td>`
+      + `<td data-label="意思"><strong>${esc(m)}</strong>${def ? `<span class="syn-def">${esc(def)}</span>` : ''}</td>`
+      + `<td data-label="生活比喻" class="syn-life">${life ? esc(life) : ''}</td>`
+      + `<td data-label="範例">${ex ? `<code>${esc(ex)}</code>` : ''}</td></tr>`;
+  }).join('');
   return `<section class="card"><h3>📖 語法速查</h3>
-    <div class="table-wrap"><table class="grid syntax"><thead><tr><th>語法</th><th>意思</th><th>範例</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+    <p class="muted">每個語法都有「詳細意思」和「生活比喻」，看不懂就先讀比喻。</p>
+    <div class="table-wrap"><table class="grid syntax"><thead><tr><th>語法</th><th>意思</th><th>🧸 生活比喻</th><th>範例</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
 }
 
 // 這關用到的資料：SQL 的資料表、Python 的檔案與測試輸入
@@ -563,7 +577,7 @@ function shuffle(arr, rnd) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-const syntaxRows = (course, lv) => (lv.syntax || SYNTAX[course.id]?.[lv.no] || []).filter(r => r[0] && r[1]);
+const syntaxRows = (course, lv) => levelRows(course, lv).filter(r => r[0] && r[1]);
 
 // 沒有手寫題目的關卡，從語法速查表自動出兩題：「意思 → 語法」和「語法 → 意思」
 function conceptQuestions(course, lv) {

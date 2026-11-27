@@ -76,12 +76,46 @@ export const sqlCourse = {
         },
         {
           no: '1-3', title: 'SQL 分類', type: 'quiz',
-          explain: `<p>SQL 指令分成四類：</p>
-<ul><li><b>DDL</b>（定義）：建立、修改結構——<code>CREATE</code>、<code>ALTER</code>、<code>DROP</code></li><li><b>DML</b>（操作）：增刪改資料——<code>INSERT</code>、<code>UPDATE</code>、<code>DELETE</code></li><li><b>DQL</b>（查詢）：<code>SELECT</code></li><li><b>DCL</b>（權限）：<code>GRANT</code>、<code>REVOKE</code></li></ul>`,
+          explain: `<p>SQL 的指令依照「它在處理什麼」分成四大類。先想像資料庫是一間<b>房子</b>，資料表是房子裡的<b>房間</b>，資料是房間裡的<b>家具</b>：</p>
+<div class="table-wrap"><table class="grid compare"><thead><tr><th>分類</th><th>處理的對象</th><th>指令</th><th>生活比喻</th></tr></thead><tbody>
+<tr><td><b>DDL</b> 資料定義語言</td><td>表的<b>結構</b>（有哪些欄位）</td><td><code>CREATE</code>、<code>ALTER</code>、<code>DROP</code></td><td>蓋房間、改格局、拆房間</td></tr>
+<tr><td><b>DML</b> 資料操作語言</td><td>表裡的<b>資料</b>（一列一列）</td><td><code>INSERT</code>、<code>UPDATE</code>、<code>DELETE</code></td><td>搬家具進來、換家具、丟家具</td></tr>
+<tr><td><b>DQL</b> 資料查詢語言</td><td>只<b>查看</b>資料</td><td><code>SELECT</code></td><td>參觀房間，什麼都不動</td></tr>
+<tr><td><b>DCL</b> 資料控制語言</td><td><b>權限</b>（誰能做什麼）</td><td><code>GRANT</code>、<code>REVOKE</code></td><td>發鑰匙、收回鑰匙</td></tr>
+</tbody></table></div>
+<h4>DDL 的三個指令差在哪？</h4>
+<ul>
+<li><code>CREATE</code>（建立）：做出一張<b>全新</b>的表，決定有哪些欄位。剛建好時裡面沒有資料。<br>例：<code>CREATE TABLE pets (id INTEGER, name TEXT);</code></li>
+<li><code>ALTER</code>（修改）：表<b>已經存在</b>，要改它的結構：加欄位、改欄位名稱、改表名。原本的資料會留著。<br>例：<code>ALTER TABLE pets ADD COLUMN age INTEGER;</code></li>
+<li><code>DROP</code>（拆除）：把整張表<b>連同所有資料</b>刪掉，救不回來。<br>例：<code>DROP TABLE pets;</code></li>
+</ul>
+<h4>DML 的三個指令差在哪？</h4>
+<ul>
+<li><code>INSERT</code>（新增）：在表裡<b>多加</b>一列或多列資料。<br>例：<code>INSERT INTO pets (id, name) VALUES (1, '小白');</code></li>
+<li><code>UPDATE</code>（修改）：把<b>已經有的</b>資料改成新的值，通常用 <code>WHERE</code> 指定改哪幾列。<br>例：<code>UPDATE pets SET name = '大白' WHERE id = 1;</code></li>
+<li><code>DELETE</code>（刪除）：把符合條件的<b>資料列</b>刪掉，但<b>表還在</b>，之後還能再新增。<br>例：<code>DELETE FROM pets WHERE id = 1;</code></li>
+</ul>
+<h4>DQL 與 DCL</h4>
+<ul>
+<li><code>SELECT</code>（查詢）：把資料找出來看，<b>不會改到任何東西</b>，是最常用的指令。<br>例：<code>SELECT name FROM pets;</code></li>
+<li><code>GRANT</code>（給權限）：允許某個使用者做某件事，例如可以查詢 pets 表。<br>例：<code>GRANT SELECT ON pets TO amy;</code></li>
+<li><code>REVOKE</code>（收回權限）：把之前給的權限拿回來。<br>例：<code>REVOKE SELECT ON pets FROM amy;</code></li>
+</ul>
+<p>⚠️ 本網站用的 SQLite 是「一個人用的小資料庫」，沒有使用者帳號，所以不支援 GRANT／REVOKE；學校、公司用的 MySQL、PostgreSQL 等大型資料庫才會用到。</p>
+<h4>最容易搞混的三組</h4>
+<ul>
+<li><b>DROP TABLE vs DELETE FROM</b>：DROP 把整張表拆掉（表不見了）；DELETE 只把資料清掉（空表還在）。就像「把整本筆記本丟掉」和「把筆記本的內容擦掉」。</li>
+<li><b>ALTER vs UPDATE</b>：ALTER 改的是<b>欄位</b>（結構），例如多一欄「年齡」；UPDATE 改的是<b>格子裡的值</b>，例如把小白的年齡從 2 改成 3。</li>
+<li><b>CREATE vs INSERT</b>：CREATE 是做出一張空的表格；INSERT 是在表格裡填一行資料。要先 CREATE，才能 INSERT。</li>
+</ul>`,
           questions: [
             { q: 'CREATE TABLE 屬於哪一類？', options: ['DDL', 'DML', 'DQL', 'DCL'], answer: 0, why: '建立結構是 DDL。' },
             { q: 'UPDATE 屬於哪一類？', options: ['DDL', 'DML', 'DQL', 'DCL'], answer: 1, why: '修改資料內容是 DML。' },
             { q: 'GRANT（給予權限）屬於哪一類？', options: ['DDL', 'DML', 'DQL', 'DCL'], answer: 3, why: '權限控制是 DCL。' },
+            { q: '想把 pets 表裡「id = 3」那一筆資料刪掉，但表要保留，要用哪個指令？', options: ['DROP', 'DELETE', 'ALTER', 'REVOKE'], answer: 1, why: 'DELETE 刪的是資料列，表還在；DROP 會把整張表拆掉。' },
+            { q: '想在已經存在的 pets 表裡多加一個「age」欄位，要用哪個指令？', options: ['INSERT', 'UPDATE', 'ALTER', 'CREATE'], answer: 2, why: '加欄位是改「結構」，用 ALTER TABLE … ADD COLUMN。INSERT 是加一列資料，不是加一欄。' },
+            { q: '想把小白的名字改成「大白」，要用哪個指令？', options: ['ALTER', 'UPDATE', 'INSERT', 'SELECT'], answer: 1, why: '改的是格子裡的「值」，用 UPDATE。ALTER 是改欄位結構。' },
+            { q: '執行 DROP TABLE pets; 之後會怎樣？', options: ['只刪掉資料，表還在', '整張表和裡面的資料都消失', '只刪掉第一列', '只是把表藏起來'], answer: 1, why: 'DROP 會把整張表連同資料拆掉，而且救不回來。' },
           ],
         },
       ],
