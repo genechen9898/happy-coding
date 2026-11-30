@@ -216,6 +216,27 @@ code, kbd {
 .course-card.linux h2, .course-card.linux .tag { color: var(--rose-deep); }
 .course-card.ps h2, .course-card.ps .tag { color: var(--teal-deep); }
 .course-card p { color: var(--ink-soft) !important; }
+
+/* 首頁學習指引 */
+.guide { margin-bottom: 20px; }
+.guide .guide-lead { color: var(--ink-soft); margin: 2px 0 16px; line-height: 1.75; }
+.paths { display: grid; gap: 14px; }
+.path { background: var(--surface-2); border-radius: var(--radius-md); padding: 14px 16px; box-shadow: var(--clay-dent); }
+.path-head { font-weight: 700; color: var(--ink); margin-bottom: 10px; }
+.path-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.path-step { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 18px; border-radius: 999px; box-shadow: var(--clay-sm); text-decoration: none; min-width: 92px; transition: transform .12s ease; }
+.path-step:hover { transform: translateY(-2px); }
+.path-step b { font-size: .98rem; }
+.path-step small { font-size: .72rem; opacity: .85; }
+.path-step.python { background: var(--butter); color: var(--butter-deep); }
+.path-step.sql { background: var(--sky); color: var(--sky-deep); }
+.path-step.cmd { background: var(--mint); color: var(--mint-deep); }
+.path-step.linux { background: var(--rose); color: var(--rose-deep); }
+.path-step.ps { background: var(--teal); color: var(--teal-deep); }
+.path .arrow { font-weight: 800; color: var(--muted); font-size: 1.1rem; }
+.path-note { color: var(--muted); font-size: .86rem; }
+.path-tip { margin: 10px 0 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.7; }
+
 .bar { height: 18px; background: var(--surface-2); border-radius: 999px; overflow: hidden; box-shadow: var(--clay-dent); padding: 3px; }
 .bar > i { display: block; height: 100%; min-width: 12px; border-radius: 999px; background: var(--surface); box-shadow: var(--clay-sm); }
 .course-card .meta { color: var(--ink-soft); font-size: .9rem; display: flex; justify-content: space-between; }

@@ -422,8 +422,38 @@ function renderHome() {
         <div class="stat"><b>${streakDays()} 🔥</b><span>連續天數</span></div>
       </div>
     </div>
+    ${guideHtml()}
     <div class="course-cards">${cards}</div>
     <section class="badges"><h3>章節徽章</h3><div class="badge-grid">${badges}</div></section>`;
+}
+
+// 首頁的「學習指引」：幫學生看懂五門課怎麼選、怎麼循序學
+function guideHtml() {
+  const step = (id, name, tag) => `<a class="path-step ${id}" href="#/${id}"><b>${name}</b><small>${tag}</small></a>`;
+  return `
+  <section class="card guide">
+    <h3>🗺️ 學習指引：先學哪一個？</h3>
+    <p class="guide-lead">不用五門一起學。先想「你想做什麼」，再照下面的路線一步步走。完全新手，建議從 <b>Python</b> 或 <b>命令提示字元</b> 開始。</p>
+    <div class="paths">
+      <div class="path">
+        <div class="path-head">💻 想學「寫程式、做專題」</div>
+        <div class="path-row">${step('python', 'Python', '程式入門')}<span class="path-note">從變數、迴圈一路到資料分析與機器學習</span></div>
+      </div>
+      <div class="path">
+        <div class="path-head">🗄️ 想學「查資料、管理資料庫」</div>
+        <div class="path-row">${step('sql', 'SQL', '資料查詢')}<span class="path-note">和 Python 各自獨立，想先學哪個都可以</span></div>
+      </div>
+      <div class="path">
+        <div class="path-head">⌨️ 想學「用指令操作電腦」（含資安基本功）</div>
+        <div class="path-row">
+          ${step('cmd', '命令提示字元', 'Windows 基礎')}<span class="arrow" aria-hidden="true">→</span>
+          ${step('linux', 'Linux', '伺服器必備')}<span class="arrow" aria-hidden="true">→</span>
+          ${step('ps', 'PowerShell', '自動化・最強大')}
+        </div>
+        <p class="path-tip">這三個照順序學最順：<b>命令提示字元</b>最容易上手 → <b>Linux</b>（觀念相通，再學會分大小寫與檔案權限）→ <b>PowerShell</b>（管線傳的是「物件」，威力最大）。學會前兩個，就有足夠的終端機基礎可以碰資安練習了。</p>
+      </div>
+    </div>
+  </section>`;
 }
 
 /* ---------------- 關卡頁：各區塊 ---------------- */
