@@ -1,6 +1,6 @@
-# 快樂學程式：Python、SQL、命令提示字元與 Linux
+# 快樂學程式：Python、SQL、命令提示字元、Linux 與 PowerShell
 
-在瀏覽器裡就能學 Python（9 章 54 關，含機器學習）、SQL（9 章 54 關）、命令提示字元（7 章 30 關）和 Linux（8 章 32 關）的互動課程網站。
+在瀏覽器裡就能學 Python（9 章 54 關，含機器學習）、SQL（9 章 54 關）、命令提示字元（7 章 30 關）、Linux（8 章 32 關）和 PowerShell（6 章 22 關）的互動課程網站。
 
 - 進站先輸入名字，系統發一組專屬 ID（例如 `QWSB-97PN-P4MU`）
 - 紀錄不見、換電腦或換瀏覽器時，輸入 ID 就能找回進度
@@ -13,6 +13,7 @@
 - 機器學習章節（AI 房仲實驗室）：特徵與標籤、train_test_split、線性回歸、MAE 與 R²、邏輯回歸分類、XGBoost 與特徵重要度，全部用 scikit-learn 和 XGBoost 在瀏覽器裡實際訓練（第一次載入約 30～60 秒）
 - 命令提示字元（cmd）用網頁裡的模擬終端機練習：虛擬資料夾與檔案、`>`／`>>` 重新導向、`|` 管線、`%變數%`、萬用字元，以及進階的 `tasklist`／`taskkill`／`systeminfo`／`attrib`／`tracert`／`nslookup`；打錯或刪錯按「重設」就復原，不會動到真的電腦
 - Linux（bash）用另一個模擬終端機練習：`ls`／`cd`／`cp`／`mv`／`rm`、`grep`／`find`／管線、`chmod` 權限、環境變數、`./script.sh` 執行腳本；路徑用 `/`、區分大小寫、有檔案權限（rwx），完整呈現 Linux 與 Windows 的差異
+- PowerShell 用模擬終端機練習，重點在它和 cmd 最大的差別——**管線 `|` 傳遞的是「物件」而非純文字**：`Get-ChildItem`／`Sort-Object`／`Where-Object`／`Select-Object`／`Measure-Object`／`Get-Member`、`Get-Process`、變數與比較運算子（`-gt`、`-eq`）；輸出以物件表格呈現
 - 每關都有實線框的「語法速查」表（語法／意思／範例），SQL 關卡會列出用到的資料表，Python 關卡會列出用到的 CSV 檔和測試輸入
 - 手打練習：範例可以「跟著打一次」（逐字顯示對錯，打對才能執行），編輯器與終端機都不能貼上
 - 經驗值、等級、連續學習天數、23 個章節徽章
@@ -31,6 +32,7 @@ js/runners.js           執行與批改（Python / SQL）
 js/feedback.js          錯誤診斷與鼓勵訊息（Python / SQL）
 js/cmd-shell.js         模擬的命令提示字元（虛擬檔案系統與指令）
 js/linux-shell.js       模擬的 Linux bash 終端機（區分大小寫、檔案權限）
+js/ps-shell.js          模擬的 PowerShell（管線傳遞「物件」而非文字）
 js/py-worker.js         在背景執行 Python，無限迴圈 10 秒自動中斷
 js/courses/python.js    Python 課程內容與練習資料
 js/courses/python-ml.js 機器學習章節與 houses.csv、exam.csv
@@ -38,6 +40,7 @@ js/courses/kid.js       每關的生活比喻與名詞小辭典
 js/courses/sql.js       SQL 課程內容與練習資料庫
 js/courses/cmd.js       命令提示字元課程
 js/courses/linux.js     Linux 課程
+js/courses/ps.js        PowerShell 課程
 js/courses/plain-*.js   每個語法的完整定義與生活比喻（sql／py／cmd／linux）
 js/courses/syntax.js    Python 與 SQL 每關的語法速查表
 firestore.rules         Firestore 安全規則

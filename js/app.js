@@ -2,11 +2,13 @@ import { pythonCourse, pythonFiles } from './courses/python.js';
 import { sqlCourse } from './courses/sql.js';
 import { cmdCourse } from './courses/cmd.js';
 import { linuxCourse } from './courses/linux.js';
+import { psCourse } from './courses/ps.js';
 import { pySyntax, sqlSyntax } from './courses/syntax.js';
 import * as store from './storage.js';
 import { gradePython, gradeSql, warmupPython, warmupSql, schemaInfo, previewTables, seedTableNames, runPythonFree, runSqlFree } from './runners.js';
 import { CmdShell } from './cmd-shell.js';
 import { LinuxShell } from './linux-shell.js';
+import { PowerShell } from './ps-shell.js';
 import { cheer, closest } from './feedback.js';
 import { kidTips, glossary } from './courses/kid.js';
 import { plain, extraRows } from './courses/plain.js';
@@ -16,9 +18,17 @@ if (window.top !== window.self) {
   try { window.top.location.replace(window.self.location.href); } catch { document.documentElement.hidden = true; }
 }
 
-const COURSES = { python: pythonCourse, sql: sqlCourse, cmd: cmdCourse, linux: linuxCourse };
-const isTerminal = (course) => course.runner === 'cmd' || course.runner === 'linux';
-const TERM_PROMPT = { cmd: 'C:\\Users\\student>', linux: 'student@happy-linux:~$ ' };
+const COURSES = { python: pythonCourse, sql: sqlCourse, cmd: cmdCourse, linux: linuxCourse, ps: psCourse };
+const TERMINAL_RUNNERS = { cmd: 1, linux: 1, ps: 1 };
+const isTerminal = (course) => !!TERMINAL_RUNNERS[course.runner];
+const TERM_PROMPT = { cmd: 'C:\\Users\\student>', linux: 'student@happy-linux:~$ ', ps: 'PS C:\\Users\\student> ' };
+const TERM_TITLE = { cmd: '命令提示字元（練習用模擬）', linux: 'Linux 終端機（練習用模擬）', ps: 'PowerShell（練習用模擬）' };
+const TERM_SHELL = { cmd: CmdShell, linux: LinuxShell, ps: PowerShell };
+const TERM_INTRO = {
+  cmd: '快樂學程式 命令提示字元（練習用模擬環境）\n輸入 help 可以看所有指令。\n\n',
+  linux: '快樂學程式 Linux 終端機（練習用模擬環境）\n輸入 help 看指令、man 指令 看說明。\n\n',
+  ps: '快樂學程式 PowerShell（練習用模擬環境）\n指令是「動詞-名詞」，用 Get-Help 指令 看說明。\n\n',
+};
 const SYNTAX = { python: pySyntax, sql: sqlSyntax };
 const RANKS = ['程式新手', '見習生', '小工匠', '程式玩家', '程式高手', '程式大師', '傳奇工程師'];
 
@@ -29,6 +39,7 @@ const ICONS = {
   sql: svg('<ellipse cx="16" cy="8.5" rx="10" ry="4.5"/><path d="M6 8.5v15c0 2.5 4.5 4.5 10 4.5s10-2 10-4.5v-15M6 16c0 2.5 4.5 4.5 10 4.5s10-2 10-4.5"/>'),
   cmd: svg('<rect x="3.5" y="5.5" width="25" height="21" rx="6"/><path d="M9.5 13l4 3-4 3M16.5 20h6"/>'),
   linux: svg('<path d="M16 3c-3.3 0-5 2.8-5 6.5 0 2.4-1 3.8-2.4 5.6C6.8 17.3 6 19 6 21.5 6 25.6 10 28 16 28s10-2.4 10-6.5c0-2.5-.8-4.2-2.6-6.4C12 13.3 21 11.9 21 9.5 21 5.8 19.3 3 16 3z"/><path d="M13.5 11h.01M18.5 11h.01"/>'),
+  ps: svg('<rect x="3.5" y="5.5" width="25" height="21" rx="6"/><path d="M9 12l5 4-5 4"/>'),
   hello: svg('<path d="M16 4.5l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L16 21l-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z"/>'),
 };
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -115,6 +126,7 @@ function updateTopbar(courseId) {
   document.body.classList.toggle('course-sql', courseId === 'sql');
   document.body.classList.toggle('course-cmd', courseId === 'cmd');
   document.body.classList.toggle('course-linux', courseId === 'linux');
+  document.body.classList.toggle('course-ps', courseId === 'ps');
   const chip = $('#userChip');
   if (!profile) { chip.hidden = true; return; }
   chip.hidden = false;
@@ -699,7 +711,7 @@ function renderLevel(course, ch, lv) {
   const key = levelKey(course.id, lv);
   const done = isDone(course.id, lv);
   const isQuiz = lv.type === 'quiz';
-  const lang = { sql: 'SQL', python: 'Python', cmd: 'cmd', linux: 'Linux' }[course.runner];
+  const lang = { sql: 'SQL', python: 'Python', cmd: 'cmd', linux: 'Linux', ps: 'PowerShell' }[course.runner];
   const concept = isQuiz ? [] : conceptQuestions(course, lv);
   const unlocked = done || !concept.length || conceptPassed(key);
 
@@ -713,7 +725,7 @@ function renderLevel(course, ch, lv) {
     workHtml = `
     <section class="card task"><h3>挑戰 ${done ? '<span class="ok-text">✓ 已過關</span>' : ''}</h3>${lv.task}</section>
     <div class="terminal" id="term">
-      <div class="term-bar"><span>${course.runner === 'linux' ? 'Linux 終端機（練習用模擬）' : '命令提示字元（練習用模擬）'}</span><span class="spacer"></span><button class="btn ghost small" id="termReset" type="button">重設</button></div>
+      <div class="term-bar"><span>${TERM_TITLE[course.runner]}</span><span class="spacer"></span><button class="btn ghost small" id="termReset" type="button">重設</button></div>
       <div class="term-body" id="termBody">
         <pre class="term-out" id="termOut"></pre>
         <div class="term-line"><span class="term-prompt" id="termPrompt"></span><input class="term-input" id="termInput" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="輸入指令"></div>
@@ -812,12 +824,9 @@ function renderLevel(course, ch, lv) {
 
 /* ---------------- 終端機（cmd / linux） ---------------- */
 function setupTerminal(course, lv, onPass) {
-  const isLinux = course.runner === 'linux';
-  const ShellClass = isLinux ? LinuxShell : CmdShell;
-  const diagnose = isLinux ? linuxDiagnose : cmdDiagnose;
-  const intro = isLinux
-    ? '快樂學程式 Linux 終端機（練習用模擬環境）\n輸入 help 看指令、man 指令 看說明。\n\n'
-    : '快樂學程式 命令提示字元（練習用模擬環境）\n輸入 help 可以看所有指令。\n\n';
+  const ShellClass = TERM_SHELL[course.runner];
+  const diagnose = { linux: linuxDiagnose, ps: psDiagnose }[course.runner] || cmdDiagnose;
+  const intro = TERM_INTRO[course.runner];
   let sh;
   const out = $('#termOut'), input = $('#termInput'), promptEl = $('#termPrompt'), body = $('#termBody');
   const hist = [];
@@ -901,6 +910,27 @@ function cmdDiagnose(line, out) {
     diags.push({ title: '這個名稱已經存在了', detail: '同一個資料夾裡不能有兩個同名的檔案或資料夾。', fix: '換一個名稱，或先用 dir 確認現在有哪些東西。' });
   } else if (!diags.length) {
     diags.push({ title: '這個指令沒有執行成功', detail: `系統回應：${out.trim()}`, fix: '對照「語法速查」檢查指令的寫法。' });
+  }
+  return diags;
+}
+
+const PS_NAMES = ['Get-ChildItem', 'Set-Location', 'Get-Location', 'Get-Content', 'Write-Output', 'Write-Host', 'New-Item', 'Remove-Item', 'Copy-Item', 'Move-Item', 'Rename-Item', 'Select-Object', 'Sort-Object', 'Where-Object', 'Measure-Object', 'ForEach-Object', 'Get-Member', 'Get-Process', 'Stop-Process', 'Select-String', 'Get-Help', 'Get-Command'];
+function psDiagnose(line, out) {
+  const diags = [];
+  const fw = line.match(FW_RE);
+  if (fw) diags.push({ title: `指令裡有全形符號「${fw[0] === '　' ? '全形空白' : fw[0]}」`, detail: '指令、參數、符號都要用半形（英文輸入法）。', fix: '切換到英文輸入法，重新打這個符號。' });
+  let m;
+  if ((m = out.match(/^(\S+)\s*:\s*無法辨識這個指令/m))) {
+    const guess = closest(m[1], PS_NAMES);
+    diags.push({ title: `「${m[1]}」不是指令`, detail: 'PowerShell 指令是「動詞-名詞」，例如 Get-ChildItem；也可能是拼錯或少了連字號。', fix: guess ? `你是不是想打 ${guess}？` : '用 Get-Command 看有哪些指令，或 Get-Help 查用法。' });
+  } else if (/找不到路徑|找不到檔案|不存在/.test(out)) {
+    diags.push({ title: '找不到這個檔案或資料夾', detail: '檢查名稱有沒有拼錯，還有你現在在哪個資料夾（看提示字元）。', fix: '先用 Get-ChildItem（ls）看看這裡有什麼、Get-Location（pwd）確認位置。' });
+  } else if (/已經存在/.test(out)) {
+    diags.push({ title: '這個名稱已經存在了', detail: '同一個資料夾裡不能有兩個同名的項目。', fix: '換一個名稱，或先用 Get-ChildItem 看看現在有什麼。' });
+  } else if (/請加上 -Recurse/.test(out)) {
+    diags.push({ title: '資料夾裡還有東西', detail: 'Remove-Item 要刪非空的資料夾時，需要你明確加上 -Recurse。', fix: '加上 -Recurse：Remove-Item 資料夾 -Recurse（會連裡面一起刪，小心）。' });
+  } else if (!diags.length) {
+    diags.push({ title: '這個指令沒有執行成功', detail: `系統回應：${out.trim()}`, fix: '對照「語法速查」檢查指令和參數的寫法。' });
   }
   return diags;
 }

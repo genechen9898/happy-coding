@@ -4,8 +4,9 @@ import { sqlPlain } from './plain-sql.js';
 import { pyPlain } from './plain-py.js';
 import { cmdPlain } from './plain-cmd.js';
 import { linuxPlain } from './plain-linux.js';
+import { psPlain } from './plain-ps.js';
 
-export const plain = { sql: sqlPlain, python: pyPlain, cmd: cmdPlain, linux: linuxPlain };
+export const plain = { sql: sqlPlain, python: pyPlain, cmd: cmdPlain, linux: linuxPlain, ps: psPlain };
 
 // 補到各關速查表最後面的語法列：[語法, 意思, 範例]
 export const extraRows = {
@@ -39,4 +40,5 @@ export const extraRows = {
   },
   cmd: {},
   linux: {},
+  ps: {},
 };

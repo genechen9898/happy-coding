@@ -24,6 +24,8 @@
   --peach-deep: #9A3412;
   --rose: #FBCFE1;              /* Linux 課程色（玫瑰） */
   --rose-deep: #9D174D;
+  --teal: #9BE3DE;              /* PowerShell 課程色（青綠） */
+  --teal-deep: #0E7490;
 
   /* 程式碼與終端機（深墨綠，不用純黑） */
   --code-bg: #1E3536;
@@ -49,6 +51,7 @@
   --peach-hi: #FFEFDC;  --peach-lo: #FDBA74;
   --mint-hi: #E4FFF3;   --mint-lo: #78E2B8;
   --rose-hi: #FDE4EE;   --rose-lo: #F9A8CD;
+  --teal-hi: #D7F6F3;   --teal-lo: #5FD0C8;
 
   /* 形狀與陰影（暖色陰影，不帶紫） */
   --radius: 32px;
@@ -86,6 +89,7 @@ body.course-python { --accent: var(--butter); --accent-deep: var(--butter-deep);
 body.course-sql { --accent: var(--sky); --accent-deep: var(--sky-deep); --grid-head: var(--sky); }
 body.course-cmd { --accent: var(--mint); --accent-deep: var(--mint-deep); --grid-head: var(--mint); }
 body.course-linux { --accent: var(--rose); --accent-deep: var(--rose-deep); --grid-head: var(--rose); }
+body.course-ps { --accent: var(--teal); --accent-deep: var(--teal-deep); --grid-head: var(--teal); }
 
 * { box-sizing: border-box; }
 html { overflow-x: hidden; }
@@ -166,6 +170,7 @@ code, kbd {
 .course-tabs a.active[data-course="sql"] { background: var(--sky); color: var(--sky-deep); }
 .course-tabs a.active[data-course="cmd"] { background: var(--mint); color: var(--mint-deep); }
 .course-tabs a.active[data-course="linux"] { background: var(--rose); color: var(--rose-deep); }
+.course-tabs a.active[data-course="ps"] { background: var(--teal); color: var(--teal-deep); }
 .user-chip {
   margin-left: auto; min-height: var(--tap); max-width: 58vw;
   display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 14px;
@@ -198,6 +203,7 @@ code, kbd {
 .course-card.sql { background: var(--sky); }
 .course-card.cmd { background: var(--mint); }
 .course-card.linux { background: var(--rose); }
+.course-card.ps { background: var(--teal); }
 .course-card h2 { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 1.35rem; }
 .c-icon {
   display: grid; place-items: center; width: 52px; height: 52px; border-radius: 18px; background: var(--surface); box-shadow: var(--clay-sm); flex: none;
@@ -208,6 +214,7 @@ code, kbd {
 .course-card.sql h2, .course-card.sql .tag { color: var(--sky-deep); }
 .course-card.cmd h2, .course-card.cmd .tag { color: var(--mint-deep); }
 .course-card.linux h2, .course-card.linux .tag { color: var(--rose-deep); }
+.course-card.ps h2, .course-card.ps .tag { color: var(--teal-deep); }
 .course-card p { color: var(--ink-soft) !important; }
 .bar { height: 18px; background: var(--surface-2); border-radius: 999px; overflow: hidden; box-shadow: var(--clay-dent); padding: 3px; }
 .bar > i { display: block; height: 100%; min-width: 12px; border-radius: 999px; background: var(--surface); box-shadow: var(--clay-sm); }
