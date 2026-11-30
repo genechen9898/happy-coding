@@ -3,8 +3,9 @@
 import { sqlPlain } from './plain-sql.js';
 import { pyPlain } from './plain-py.js';
 import { cmdPlain } from './plain-cmd.js';
+import { linuxPlain } from './plain-linux.js';
 
-export const plain = { sql: sqlPlain, python: pyPlain, cmd: cmdPlain };
+export const plain = { sql: sqlPlain, python: pyPlain, cmd: cmdPlain, linux: linuxPlain };
 
 // 補到各關速查表最後面的語法列：[語法, 意思, 範例]
 export const extraRows = {
@@ -37,4 +38,5 @@ export const extraRows = {
     '8-3': [['.tolist()', '轉成一般的 Python 清單', 'y_test.tolist()']],
   },
   cmd: {},
+  linux: {},
 };

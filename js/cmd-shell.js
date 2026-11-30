@@ -34,6 +34,7 @@ function seedTree() {
 }
 
 const HELP = [
+  ['ATTRIB', '顯示或修改檔案的唯讀、隱藏屬性'],
   ['CD', '顯示或切換目前的資料夾'],
   ['CLS', '清除畫面'],
   ['COPY', '複製檔案'],
@@ -46,7 +47,14 @@ const HELP = [
   ['IPCONFIG', '顯示網路設定'],
   ['MKDIR', '建立資料夾（也可以寫 MD）'],
   ['MOVE', '移動檔案'],
+  ['NETSTAT', '顯示目前的網路連線'],
+  ['NSLOOKUP', '查詢網域名稱對應的 IP'],
   ['PING', '測試能不能連到另一台電腦'],
+  ['SYSTEMINFO', '顯示電腦的詳細系統資訊'],
+  ['TASKKILL', '結束一個正在執行的程式'],
+  ['TASKLIST', '列出正在執行的程式'],
+  ['TRACERT', '追蹤連到某個網站會經過哪些節點'],
+  ['XCOPY', '複製資料夾（連子資料夾）'],
   ['REN', '重新命名檔案'],
   ['RMDIR', '刪除資料夾（也可以寫 RD）'],
   ['SET', '顯示或設定環境變數'],
@@ -274,7 +282,7 @@ export class CmdShell {
         this.cwd = parts;
         return { out: '' };
       }
-      case 'dir': return this.dir(plain[0], has('/s'), has('/b'));
+      case 'dir': return this.dir(plain[0], has('/s'), has('/b'), has('/a') || has('/a:h'));
       case 'tree': return this.tree(plain[0], has('/f'));
       case 'mkdir': case 'md': {
         if (!plain.length) return { out: '指令語法不正確。', error: true };
@@ -436,6 +444,52 @@ export class CmdShell {
         const map = { cmd: 'C:\\Windows\\System32\\cmd.exe', ping: 'C:\\Windows\\System32\\PING.EXE', ipconfig: 'C:\\Windows\\System32\\ipconfig.exe', python: 'C:\\Program Files\\Python312\\python.exe' };
         return map[q] ? { out: map[q] } : { out: 'INFO: 找不到符合指定模式的檔案。', error: true };
       }
+      case 'systeminfo': return { out: `\n主機名稱:           GOOSE-PC\nOS 名稱:            Microsoft Windows 11 家用版\nOS 版本:            10.0.26100 N/A 組建 26100\n系統製造商:         Goose Computer Inc.\n系統類型:           x64-based PC\n處理器:             1 個處理器已安裝。\n                    Intel(R) Core(TM) i5 CPU @ 2.40GHz\n實體記憶體總量:     16,384 MB\n可用的實體記憶體:   8,210 MB` };
+      case 'tasklist': return { out: `\n映像名稱                       PID 工作階段名稱       記憶體使用量\n========================= ======== ================ ============\nSystem                           4 Services            1,024 K\nexplorer.exe                  3184 Console            82,560 K\nchrome.exe                    6620 Console           312,904 K\ncmd.exe                       7788 Console             3,912 K\nnotepad.exe                   8420 Console            12,208 K` };
+      case 'taskkill': {
+        const im = args.findIndex(a => /^\/im$/i.test(a));
+        const pid = args.findIndex(a => /^\/pid$/i.test(a));
+        if (im >= 0 && plain[0]) return { out: `成功: 已傳送終止信號給處理程序 "${plain[0]}"。` };
+        if (pid >= 0) { const n = args[pid + 1]; if (n) return { out: `成功: 處理程序 (PID ${n}) 已經終止。` }; }
+        return { out: '錯誤: 必須指定 /IM 映像名稱 或 /PID 編號。例如 taskkill /im notepad.exe', error: true };
+      }
+      case 'netstat': return { out: `\n使用中連線\n\n  協定  本機位址              外部位址              狀態\n  TCP   192.168.1.23:52170    142.250.66.68:443     ESTABLISHED\n  TCP   192.168.1.23:52200    20.42.65.90:443       ESTABLISHED\n  TCP   127.0.0.1:5000        0.0.0.0:0             LISTENING` };
+      case 'tracert': {
+        const host = plain[0];
+        if (!host) return { out: '用法: tracert 主機名稱或 IP', error: true };
+        const ip = /^\d+\.\d+\.\d+\.\d+$/.test(host) ? host : '142.250.66.68';
+        return { out: `\n透過最多 30 個躍點追蹤到 ${host} [${ip}] 的路由:\n\n  1     1 ms     1 ms     1 ms  192.168.1.1\n  2    11 ms    10 ms    12 ms  10.20.0.1\n  3    14 ms    13 ms    15 ms  168.95.1.1\n  4    16 ms    15 ms    16 ms  ${ip}\n\n追蹤完成。` };
+      }
+      case 'nslookup': {
+        const host = plain[0];
+        if (!host) return { out: '預設伺服器:  dns.google\nAddress:  8.8.8.8' };
+        const ip = /^\d+\.\d+\.\d+\.\d+$/.test(host) ? host : '142.250.66.68';
+        return { out: `伺服器:  dns.google\nAddress:  8.8.8.8\n\n未經授權的回答:\n名稱:    ${host}\nAddress:  ${ip}` };
+      }
+      case 'attrib': {
+        if (!plain.length) {
+          const dir = this.nodeAt(this.cwd);
+          return { out: Object.keys(dir.children).filter(k => dir.children[k].type === 'file').map(k => { const c = dir.children[k]; return `${c.ro ? 'R' : ' '}  ${c.hidden ? 'H' : ' '}       ${this.pathStr(this.cwd)}\\${k}`; }).join('\n') };
+        }
+        const setR = args.includes('+r'), unR = args.includes('-r'), setH = args.includes('+h'), unH = args.includes('-h');
+        const fileArg = plain.find(a => !/^[+-][rhsa]$/i.test(a));
+        if (!fileArg) return { out: '指令語法不正確。', error: true };
+        const n = this.get(fileArg);
+        if (!n || n.type !== 'file') return { out: ERR.file, error: true };
+        if (setR) n.ro = true; if (unR) n.ro = false;
+        if (setH) n.hidden = true; if (unH) n.hidden = false;
+        return { out: '' };
+      }
+      case 'xcopy': {
+        if (plain.length < 2) return { out: '指令語法不正確。', error: true };
+        const src = this.get(plain[0]);
+        if (!src) return { out: ERR.file, error: true };
+        const pn = this.parentAndName(plain[1]);
+        if (!pn) return { out: ERR.path, error: true };
+        pn.parent.children[pn.name] = JSON.parse(JSON.stringify(src));
+        const count = src.type === 'dir' ? Object.keys(src.children).length + 1 : 1;
+        return { out: `已複製 ${count} 個檔案` };
+      }
       case 'exit': return { out: '（在網頁練習中不會真的關閉視窗；在真的 cmd 裡，exit 會關掉命令提示字元。）' };
       case 'python': return { out: '（網頁版終端機不能執行 Python，請到 Python 課程練習。）' };
       default:
@@ -444,7 +498,7 @@ export class CmdShell {
     }
   }
 
-  dir(path, recursive, bare) {
+  dir(path, recursive, bare, showHidden) {
     let pattern = null, parts = this.resolve(path || '');
     let node = parts && this.nodeAt(parts);
     if ((!node || node.type !== 'dir') && path && /[*?]/.test(path)) {
@@ -463,7 +517,7 @@ export class CmdShell {
     const lines = [];
     let totalFiles = 0, totalBytes = 0, found = false;
     const walk = (dirParts, dirNode) => {
-      const names = Object.keys(dirNode.children).sort((a, b) => a.localeCompare(b));
+      const names = Object.keys(dirNode.children).sort((a, b) => a.localeCompare(b)).filter(n => showHidden || !dirNode.children[n].hidden);
       const shown = names.filter(n => !pattern || pattern(n));
       if (shown.length) found = true;
       if (bare) {

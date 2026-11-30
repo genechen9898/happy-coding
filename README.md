@@ -1,6 +1,6 @@
-# 快樂學程式：Python、SQL 與命令提示字元
+# 快樂學程式：Python、SQL、命令提示字元與 Linux
 
-在瀏覽器裡就能學 Python（9 章 54 關，含機器學習）、SQL（9 章 54 關）和命令提示字元（6 章 26 關）的互動課程網站。
+在瀏覽器裡就能學 Python（9 章 54 關，含機器學習）、SQL（9 章 54 關）、命令提示字元（7 章 30 關）和 Linux（8 章 32 關）的互動課程網站。
 
 - 進站先輸入名字，系統發一組專屬 ID（例如 `QWSB-97PN-P4MU`）
 - 紀錄不見、換電腦或換瀏覽器時，輸入 ID 就能找回進度
@@ -11,7 +11,8 @@
 - 寫錯時會鼓勵學員再試，並指出「第幾行、哪裡錯、怎麼改」：全形符號、少冒號、縮排、大小寫、拼錯字（你是不是想打 print？）、型別錯誤、SQL 關鍵字拼錯、0 筆結果、多／少幾列、哪一欄的值不對、輸出差在空白／小數／四捨五入…
 - 提示逐步加深：第 1 次只給診斷，第 2 次起加上提示和預期輸出的對照，第 4 次起可以看參考答案
 - 機器學習章節（AI 房仲實驗室）：特徵與標籤、train_test_split、線性回歸、MAE 與 R²、邏輯回歸分類、XGBoost 與特徵重要度，全部用 scikit-learn 和 XGBoost 在瀏覽器裡實際訓練（第一次載入約 30～60 秒）
-- 命令提示字元（cmd）用網頁裡的模擬終端機練習：虛擬資料夾與檔案、`>`／`>>` 重新導向、`|` 管線、`%變數%`、萬用字元；打錯或刪錯按「重設」就復原，不會動到真的電腦
+- 命令提示字元（cmd）用網頁裡的模擬終端機練習：虛擬資料夾與檔案、`>`／`>>` 重新導向、`|` 管線、`%變數%`、萬用字元，以及進階的 `tasklist`／`taskkill`／`systeminfo`／`attrib`／`tracert`／`nslookup`；打錯或刪錯按「重設」就復原，不會動到真的電腦
+- Linux（bash）用另一個模擬終端機練習：`ls`／`cd`／`cp`／`mv`／`rm`、`grep`／`find`／管線、`chmod` 權限、環境變數、`./script.sh` 執行腳本；路徑用 `/`、區分大小寫、有檔案權限（rwx），完整呈現 Linux 與 Windows 的差異
 - 每關都有實線框的「語法速查」表（語法／意思／範例），SQL 關卡會列出用到的資料表，Python 關卡會列出用到的 CSV 檔和測試輸入
 - 手打練習：範例可以「跟著打一次」（逐字顯示對錯，打對才能執行），編輯器與終端機都不能貼上
 - 經驗值、等級、連續學習天數、23 個章節徽章
@@ -29,12 +30,15 @@ js/firebase-config.js   ← 貼上你的 Firebase 設定
 js/runners.js           執行與批改（Python / SQL）
 js/feedback.js          錯誤診斷與鼓勵訊息（Python / SQL）
 js/cmd-shell.js         模擬的命令提示字元（虛擬檔案系統與指令）
+js/linux-shell.js       模擬的 Linux bash 終端機（區分大小寫、檔案權限）
 js/py-worker.js         在背景執行 Python，無限迴圈 10 秒自動中斷
 js/courses/python.js    Python 課程內容與練習資料
 js/courses/python-ml.js 機器學習章節與 houses.csv、exam.csv
 js/courses/kid.js       每關的生活比喻與名詞小辭典
 js/courses/sql.js       SQL 課程內容與練習資料庫
 js/courses/cmd.js       命令提示字元課程
+js/courses/linux.js     Linux 課程
+js/courses/plain-*.js   每個語法的完整定義與生活比喻（sql／py／cmd／linux）
 js/courses/syntax.js    Python 與 SQL 每關的語法速查表
 firestore.rules         Firestore 安全規則
 ```

@@ -426,5 +426,73 @@ pause</pre>
         },
       ],
     },
+    {
+      no: 7, title: '進階：系統與網路', scene: '系統偵探', badge: { icon: '🖥️', name: '系統偵探' },
+      levels: [
+        {
+          no: '7-1', title: 'tasklist 與 taskkill',
+          explain: `<p>電腦同時在跑很多<b>程式（處理程序）</b>，每個都有一個編號叫 <b>PID</b>。</p>
+<ul><li><code>tasklist</code>：列出目前正在執行的所有程式</li><li><code>taskkill /im 程式名稱</code>：依名稱結束程式，例如 <code>taskkill /im notepad.exe</code></li><li><code>taskkill /pid 編號</code>：依 PID 結束某一個程式</li></ul>
+<p>當某個程式當掉、關不掉時，就用 taskkill 強制結束它（相當於工作管理員的「結束工作」）。</p>`,
+          syntax: [
+            ['tasklist', '列出正在執行的程式', 'tasklist'],
+            ['taskkill /im 名稱', '依程式名稱結束', 'taskkill /im notepad.exe'],
+            ['taskkill /pid 編號', '依 PID 結束', 'taskkill /pid 8420'],
+            ['PID', '每個程式的編號', ''],
+          ],
+          example: 'tasklist',
+          task: `<p>先用 <code>tasklist</code> 看有哪些程式在跑，再用 <code>taskkill /im notepad.exe</code> 結束記事本。</p>`,
+          goal: (sh) => sh.used('tasklist') && sh.used('taskkill', h => !h.error),
+          hint: '先 tasklist，再 taskkill /im notepad.exe。',
+          solution: ['tasklist', 'taskkill /im notepad.exe'],
+        },
+        {
+          no: '7-2', title: 'systeminfo 看系統資訊',
+          explain: `<p><code>systeminfo</code> 會列出電腦的詳細資訊：作業系統版本、處理器、記憶體大小、開機時間等，比 <code>ver</code> 詳細很多。檢查規格、回報問題時很有用。</p>`,
+          syntax: [
+            ['systeminfo', '顯示詳細系統資訊', 'systeminfo'],
+            ['ver', '只看 Windows 版本', 'ver'],
+            ['hostname', '電腦名稱', 'hostname'],
+          ],
+          example: 'systeminfo',
+          task: `<p>用 <code>systeminfo</code> 查看這台電腦的完整系統資訊。</p>`,
+          goal: (sh) => sh.used('systeminfo'),
+          hint: '直接輸入 systeminfo。',
+          solution: ['systeminfo'],
+        },
+        {
+          no: '7-3', title: 'attrib：唯讀與隱藏',
+          explain: `<p>每個檔案都有<b>屬性</b>，常見的是：</p>
+<ul><li><b>唯讀 R</b>：只能看不能改，防止不小心覆蓋</li><li><b>隱藏 H</b>：平常 <code>dir</code> 看不到</li></ul>
+<ul><li><code>attrib 檔案</code>：查看屬性</li><li><code>attrib +h 檔案</code>：設成隱藏；<code>-h</code> 取消</li><li><code>attrib +r 檔案</code>：設成唯讀；<code>-r</code> 取消</li><li>隱藏後要用 <code>dir /a</code> 才看得到</li></ul>`,
+          syntax: [
+            ['attrib', '顯示檔案屬性', 'attrib'],
+            ['attrib +h 檔案', '設成隱藏', 'attrib +h a.txt'],
+            ['attrib +r 檔案', '設成唯讀', 'attrib +r a.txt'],
+            ['dir /a', '連隱藏檔一起列出', 'dir /a'],
+          ],
+          example: 'attrib +h readme.txt',
+          task: `<p>進入 <code>Downloads</code>，把 <code>readme.txt</code> 設成<b>隱藏</b>（<code>attrib +h</code>），再用 <code>dir</code> 確認它不見了、<code>dir /a</code> 又看得到。</p>`,
+          goal: (sh) => sh.get('C:\\Users\\student\\Downloads\\readme.txt')?.hidden === true,
+          hint: 'cd Downloads → attrib +h readme.txt → dir → dir /a。',
+          solution: ['cd Downloads', 'attrib +h readme.txt', 'dir', 'dir /a'],
+        },
+        {
+          no: '7-4', title: '網路診斷：tracert 與 nslookup',
+          explain: `<p>除了 <code>ping</code>（測試通不通），還有幾個網路工程師常用的診斷工具：</p>
+<ul><li><code>tracert 網址</code>：追蹤你的封包連到某網站會<b>經過哪些節點</b>、每一段花多久</li><li><code>nslookup 網址</code>：查一個網址對應的 <b>IP 位址</b>（問 DNS）</li><li><code>netstat</code>：列出這台電腦目前所有的網路連線</li></ul>`,
+          syntax: [
+            ['tracert 網址', '追蹤路由經過的節點', 'tracert google.com'],
+            ['nslookup 網址', '查網址的 IP', 'nslookup google.com'],
+            ['netstat', '顯示目前的網路連線', 'netstat'],
+          ],
+          example: 'nslookup google.com',
+          task: `<p>先用 <code>nslookup google.com</code> 查它的 IP，再用 <code>tracert google.com</code> 看連過去會經過哪些節點。</p>`,
+          goal: (sh) => sh.used('nslookup') && sh.used('tracert'),
+          hint: '先 nslookup google.com，再 tracert google.com。',
+          solution: ['nslookup google.com', 'tracert google.com'],
+        },
+      ],
+    },
   ],
 };

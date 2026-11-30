@@ -1,10 +1,12 @@
 import { pythonCourse, pythonFiles } from './courses/python.js';
 import { sqlCourse } from './courses/sql.js';
 import { cmdCourse } from './courses/cmd.js';
+import { linuxCourse } from './courses/linux.js';
 import { pySyntax, sqlSyntax } from './courses/syntax.js';
 import * as store from './storage.js';
 import { gradePython, gradeSql, warmupPython, warmupSql, schemaInfo, previewTables, seedTableNames, runPythonFree, runSqlFree } from './runners.js';
 import { CmdShell } from './cmd-shell.js';
+import { LinuxShell } from './linux-shell.js';
 import { cheer, closest } from './feedback.js';
 import { kidTips, glossary } from './courses/kid.js';
 import { plain, extraRows } from './courses/plain.js';
@@ -14,7 +16,9 @@ if (window.top !== window.self) {
   try { window.top.location.replace(window.self.location.href); } catch { document.documentElement.hidden = true; }
 }
 
-const COURSES = { python: pythonCourse, sql: sqlCourse, cmd: cmdCourse };
+const COURSES = { python: pythonCourse, sql: sqlCourse, cmd: cmdCourse, linux: linuxCourse };
+const isTerminal = (course) => course.runner === 'cmd' || course.runner === 'linux';
+const TERM_PROMPT = { cmd: 'C:\\Users\\student>', linux: 'student@happy-linux:~$ ' };
 const SYNTAX = { python: pySyntax, sql: sqlSyntax };
 const RANKS = ['程式新手', '見習生', '小工匠', '程式玩家', '程式高手', '程式大師', '傳奇工程師'];
 
@@ -24,6 +28,7 @@ const ICONS = {
   python: svg('<path d="M12 9l-7 7 7 7M20 9l7 7-7 7"/>'),
   sql: svg('<ellipse cx="16" cy="8.5" rx="10" ry="4.5"/><path d="M6 8.5v15c0 2.5 4.5 4.5 10 4.5s10-2 10-4.5v-15M6 16c0 2.5 4.5 4.5 10 4.5s10-2 10-4.5"/>'),
   cmd: svg('<rect x="3.5" y="5.5" width="25" height="21" rx="6"/><path d="M9.5 13l4 3-4 3M16.5 20h6"/>'),
+  linux: svg('<path d="M16 3c-3.3 0-5 2.8-5 6.5 0 2.4-1 3.8-2.4 5.6C6.8 17.3 6 19 6 21.5 6 25.6 10 28 16 28s10-2.4 10-6.5c0-2.5-.8-4.2-2.6-6.4C12 13.3 21 11.9 21 9.5 21 5.8 19.3 3 16 3z"/><path d="M13.5 11h.01M18.5 11h.01"/>'),
   hello: svg('<path d="M16 4.5l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2L16 21l-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z"/>'),
 };
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -109,6 +114,7 @@ function updateTopbar(courseId) {
   document.querySelectorAll('.course-tabs a').forEach(a => a.classList.toggle('active', a.dataset.course === courseId));
   document.body.classList.toggle('course-sql', courseId === 'sql');
   document.body.classList.toggle('course-cmd', courseId === 'cmd');
+  document.body.classList.toggle('course-linux', courseId === 'linux');
   const chip = $('#userChip');
   if (!profile) { chip.hidden = true; return; }
   chip.hidden = false;
@@ -487,8 +493,8 @@ async function fillDataTables() {
 // 範例 + 跟著打
 function exampleCard(course, lv) {
   if (!lv.example) return '';
-  if (course.runner === 'cmd') {
-    return `<section class="card"><h3>範例</h3><pre class="code">${esc(course.runner === 'cmd' ? 'C:\\Users\\student>' + lv.example : lv.example)}</pre><p class="muted">在下方的終端機親手打一次看看。</p></section>`;
+  if (isTerminal(course)) {
+    return `<section class="card"><h3>範例</h3><pre class="code">${esc((TERM_PROMPT[course.runner] || '') + lv.example)}</pre><p class="muted">在下方的終端機親手打一次看看。</p></section>`;
   }
   return `<section class="card" id="exampleCard"><div class="card-head"><h3>範例</h3><button class="btn ghost small" id="drillBtn" type="button">⌨️ 跟著打一次</button></div>
     <pre class="code">${esc(lv.example)}</pre>
@@ -693,7 +699,7 @@ function renderLevel(course, ch, lv) {
   const key = levelKey(course.id, lv);
   const done = isDone(course.id, lv);
   const isQuiz = lv.type === 'quiz';
-  const lang = { sql: 'SQL', python: 'Python', cmd: 'cmd' }[course.runner];
+  const lang = { sql: 'SQL', python: 'Python', cmd: 'cmd', linux: 'Linux' }[course.runner];
   const concept = isQuiz ? [] : conceptQuestions(course, lv);
   const unlocked = done || !concept.length || conceptPassed(key);
 
@@ -703,11 +709,11 @@ function renderLevel(course, ch, lv) {
     <section class="card task" id="quizCard"><h3>小測驗 ${done ? '<span class="ok-text">✓ 已過關</span>' : ''}</h3>
       ${quizHtml(lv.questions)}
     </section>`;
-  } else if (course.runner === 'cmd') {
+  } else if (isTerminal(course)) {
     workHtml = `
     <section class="card task"><h3>挑戰 ${done ? '<span class="ok-text">✓ 已過關</span>' : ''}</h3>${lv.task}</section>
     <div class="terminal" id="term">
-      <div class="term-bar"><span>命令提示字元（練習用模擬）</span><span class="spacer"></span><button class="btn ghost small" id="termReset" type="button">重設</button></div>
+      <div class="term-bar"><span>${course.runner === 'linux' ? 'Linux 終端機（練習用模擬）' : '命令提示字元（練習用模擬）'}</span><span class="spacer"></span><button class="btn ghost small" id="termReset" type="button">重設</button></div>
       <div class="term-body" id="termBody">
         <pre class="term-out" id="termOut"></pre>
         <div class="term-line"><span class="term-prompt" id="termPrompt"></span><input class="term-input" id="termInput" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="輸入指令"></div>
@@ -752,7 +758,7 @@ function renderLevel(course, ch, lv) {
         ${isQuiz ? `${stepLabel(2, '小測驗', '全部答對就過關')}${workHtml}` : `
         ${concept.length ? `${stepLabel(2, '確認理解', '答對才能開始寫，確定你真的懂了')}
         <section class="card concept" id="conceptCard"><h3>觀念小檢查 ${unlocked ? '<span class="ok-text">✓ 已通過</span>' : ''}</h3>${quizHtml(concept)}</section>` : ''}
-        ${stepLabel(concept.length ? 3 : 2, '動手寫', course.runner === 'cmd' ? '在終端機親手打指令' : '自己一個字一個字打出來')}
+        ${stepLabel(concept.length ? 3 : 2, '動手寫', isTerminal(course) ? '在終端機親手打指令' : '自己一個字一個字打出來')}
         <section class="card locked-card" id="lockedCard" ${unlocked ? 'hidden' : ''}>🔒 先通過上面的「觀念小檢查」，這裡就會打開，換你動手寫！</section>
         <div class="work-area" id="workArea" ${unlocked ? '' : 'hidden'}>${workHtml}</div>`}
         <div id="verdict"></div>
@@ -800,22 +806,28 @@ function renderLevel(course, ch, lv) {
       }, 400);
     });
   }
-  if (course.runner === 'cmd') return setupTerminal(lv, onPass);
+  if (isTerminal(course)) return setupTerminal(course, lv, onPass);
   setupEditor(course, lv, key, onPass);
 }
 
-/* ---------------- cmd 終端機 ---------------- */
-function setupTerminal(lv, onPass) {
+/* ---------------- 終端機（cmd / linux） ---------------- */
+function setupTerminal(course, lv, onPass) {
+  const isLinux = course.runner === 'linux';
+  const ShellClass = isLinux ? LinuxShell : CmdShell;
+  const diagnose = isLinux ? linuxDiagnose : cmdDiagnose;
+  const intro = isLinux
+    ? '快樂學程式 Linux 終端機（練習用模擬環境）\n輸入 help 看指令、man 指令 看說明。\n\n'
+    : '快樂學程式 命令提示字元（練習用模擬環境）\n輸入 help 可以看所有指令。\n\n';
   let sh;
   const out = $('#termOut'), input = $('#termInput'), promptEl = $('#termPrompt'), body = $('#termBody');
   const hist = [];
   let hIdx = 0, passed = false, tries = 0, fails = 0;
   const write = (text) => { out.textContent += text; body.scrollTop = body.scrollHeight; };
   const start = () => {
-    sh = new CmdShell();
+    sh = new ShellClass();
     if (lv.setup) { lv.setup(sh); }
     sh.history = [];
-    out.textContent = '快樂學程式 命令提示字元（練習用模擬環境）\n輸入 help 可以看所有指令。\n\n';
+    out.textContent = intro;
     promptEl.textContent = sh.prompt();
     passed = false;
   };
@@ -841,7 +853,7 @@ function setupTerminal(lv, onPass) {
         tries++;
         if (last?.error) {
           fails++;
-          $('#verdict').innerHTML = failHtml(cmdDiagnose(line, last.output || r.output || ''), fails, lv, { solution: lv.solution?.join('\n') });
+          $('#verdict').innerHTML = failHtml(diagnose(line, last.output || r.output || ''), fails, lv, { solution: lv.solution?.join('\n') });
         } else if (tries >= 5 && lv.hint && !$('#verdict .soft-hint')) {
           $('#verdict').innerHTML = `<div class="verdict soft-hint"><div class="v-head"><span>指令都有成功執行，但還沒完成挑戰，再讀一次題目吧！</span></div><p class="diag-hint">💡 提示：${esc(lv.hint)}</p></div>`;
         }
@@ -869,7 +881,7 @@ function setupTerminal(lv, onPass) {
   });
 }
 
-const CMD_NAMES = ['help', 'cls', 'ver', 'whoami', 'hostname', 'echo', 'cd', 'dir', 'tree', 'mkdir', 'md', 'rmdir', 'rd', 'type', 'copy', 'move', 'ren', 'rename', 'del', 'erase', 'find', 'sort', 'more', 'set', 'date', 'time', 'ipconfig', 'ping', 'where', 'exit'];
+const CMD_NAMES = ['help', 'cls', 'ver', 'whoami', 'hostname', 'echo', 'cd', 'dir', 'tree', 'mkdir', 'md', 'rmdir', 'rd', 'type', 'copy', 'move', 'ren', 'rename', 'del', 'erase', 'find', 'sort', 'more', 'set', 'date', 'time', 'ipconfig', 'ping', 'where', 'exit', 'systeminfo', 'tasklist', 'taskkill', 'netstat', 'tracert', 'nslookup', 'attrib', 'xcopy'];
 const FW_RE = /[（）：，；＝“”‘’［］｛｝　＋－＊／＜＞．＂＼％]/;
 function cmdDiagnose(line, out) {
   const diags = [];
@@ -887,6 +899,33 @@ function cmdDiagnose(line, out) {
     diags.push({ title: 'rmdir 只能刪除空的資料夾', detail: '資料夾裡還有檔案。', fix: '先用 del 刪掉裡面的檔案，或用 rmdir /s /q 資料夾（連內容一起刪，在真的電腦上要非常小心）。' });
   } else if (/已經存在/.test(out)) {
     diags.push({ title: '這個名稱已經存在了', detail: '同一個資料夾裡不能有兩個同名的檔案或資料夾。', fix: '換一個名稱，或先用 dir 確認現在有哪些東西。' });
+  } else if (!diags.length) {
+    diags.push({ title: '這個指令沒有執行成功', detail: `系統回應：${out.trim()}`, fix: '對照「語法速查」檢查指令的寫法。' });
+  }
+  return diags;
+}
+
+const LINUX_NAMES = ['pwd', 'ls', 'cd', 'cat', 'echo', 'touch', 'mkdir', 'cp', 'mv', 'rm', 'rmdir', 'grep', 'find', 'wc', 'head', 'tail', 'sort', 'uniq', 'chmod', 'whoami', 'uname', 'clear', 'man', 'env', 'export', 'ps', 'df', 'history', 'help', 'date', 'hostname'];
+function linuxDiagnose(line, out) {
+  const diags = [];
+  const fw = line.match(FW_RE);
+  if (fw) diags.push({ title: `指令裡有全形符號「${fw[0] === '　' ? '全形空白' : fw[0]}」`, detail: '指令、路徑、參數的符號都要用半形（英文輸入法）。', fix: '切換到英文輸入法，重新打這個符號。' });
+  let m;
+  if ((m = out.match(/^([^:]+): command not found/m))) {
+    const guess = closest(m[1], LINUX_NAMES);
+    diags.push({ title: `「${m[1]}」不是指令`, detail: 'Linux 區分大小寫，指令要全小寫；也可能是拼錯了。', fix: guess ? `你是不是想打 ${guess}？` : '輸入 help 看看有哪些指令。' });
+  } else if (/No such file or directory/.test(out)) {
+    diags.push({ title: '找不到這個檔案或資料夾', detail: '可能是名稱拼錯、大小寫不符，或你不在正確的位置。Linux 區分大小寫：Documents 不等於 documents。', fix: '先用 ls 看看這裡有什麼、用 pwd 確認位置；打前幾個字按 Tab 自動補完。' });
+  } else if (/Permission denied/.test(out)) {
+    diags.push({ title: '權限不足', detail: '這個檔案沒有執行權限，不能直接用 ./ 執行。', fix: '先用 chmod +x 檔名 加上執行權限，再執行一次。' });
+  } else if (/Is a directory/.test(out)) {
+    diags.push({ title: '這是一個資料夾，不是檔案', detail: 'cat、rm 這些是對「檔案」操作的。', fix: '要處理資料夾裡的內容，先 cd 進去，或對資料夾用 rm -r（小心）。' });
+  } else if (/Directory not empty/.test(out)) {
+    diags.push({ title: 'rmdir 只能刪空的資料夾', detail: '這個資料夾裡還有東西。', fix: '先刪掉裡面的檔案，或改用 rm -r 資料夾（會連內容一起刪，要很小心）。' });
+  } else if (/not a valid identifier/.test(out)) {
+    diags.push({ title: 'export 的寫法不對', detail: '環境變數名稱和值之間的 = 兩邊不能有空白。', fix: '寫成 export NAME=值，中間不要空格。' });
+  } else if (/missing (operand|file)/.test(out)) {
+    diags.push({ title: '指令後面少了東西', detail: '這個指令需要你指定檔案或資料夾名稱。', fix: '對照上面的「語法速查」，看這個指令後面要接什麼。' });
   } else if (!diags.length) {
     diags.push({ title: '這個指令沒有執行成功', detail: `系統回應：${out.trim()}`, fix: '對照「語法速查」檢查指令的寫法。' });
   }
