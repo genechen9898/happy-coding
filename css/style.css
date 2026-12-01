@@ -297,6 +297,14 @@ code, kbd {
 .dict-tag { margin-left: auto; font-size: .72rem; color: var(--muted); background: var(--surface); padding: 2px 10px; border-radius: 999px; box-shadow: var(--clay-sm); }
 .dict-note { margin: 6px 0 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.6; }
 
+/* 回傳訊息 / 錯誤訊息的自動翻譯 */
+.msg-trans { margin-top: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--peach); box-shadow: var(--clay-sm); }
+.msg-trans-head { font-weight: 700; color: var(--peach-deep); margin-bottom: 8px; font-size: .92rem; }
+.msg-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 5px 0; }
+.msg-row + .msg-row { border-top: 1px dashed rgba(0, 0, 0, .1); }
+.msg-row code { font-family: var(--font-mono); font-size: .85rem; background: var(--surface); color: var(--ink); padding: 2px 8px; border-radius: 8px; flex: none; }
+.msg-row span { color: var(--ink-soft); font-size: .88rem; line-height: 1.6; flex: 1 1 200px; }
+
 .bar { height: 18px; background: var(--surface-2); border-radius: 999px; overflow: hidden; box-shadow: var(--clay-dent); padding: 3px; }
 .bar > i { display: block; height: 100%; min-width: 12px; border-radius: 999px; background: var(--surface); box-shadow: var(--clay-sm); }
 .course-card .meta { color: var(--ink-soft); font-size: .9rem; display: flex; justify-content: space-between; }

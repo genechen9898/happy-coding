@@ -208,3 +208,48 @@ const rows = [
 ];
 
 export const coreDict = rows.map(([en, zh, note, tag]) => ({ en, zh, note, tag }));
+
+// 執行後「回傳的英文訊息 / 錯誤訊息」翻譯：[英文片語, 中文意思]。
+// 掃描輸出時用「包含」比對，較明確的片語排前面。
+export const messages = [
+  // Linux 終端機
+  ['No such file or directory', '找不到這個檔案或資料夾——名稱可能拼錯、大小寫不符（Linux 區分大小寫），或你不在正確的位置。先用 ls 看有什麼、pwd 確認位置。'],
+  ['command not found', '沒有這個指令——可能拼錯了，或 Linux 指令要全部小寫。'],
+  ['Permission denied', '權限不足，不能這樣做——這個檔案可能沒有執行權限，先用 chmod +x 加權限。'],
+  ['Is a directory', '這是一個「資料夾」，不是檔案——cat、rm 這些是對「檔案」用的。'],
+  ['Not a directory', '路徑中間有個名字其實是「檔案」，不是資料夾，所以走不進去。'],
+  ['Directory not empty', '資料夾裡還有東西，不能直接刪——先清空，或用 rm -r（會連內容一起刪，小心）。'],
+  ['cannot create directory', '無法建立這個資料夾（冒號後面會說原因）。'],
+  ['cannot remove', '無法刪除這個東西（冒號後面會說原因）。'],
+  ['cannot access', '無法存取——讀不到這個檔案或資料夾。'],
+  ['File exists', '這個名稱已經存在了，不能重複建立。'],
+  ['missing operand', '指令後面少了必要的東西——通常要再接一個檔名或資料夾名稱。'],
+  ['not a valid identifier', '變數名稱格式不對——export 的等號 = 兩邊不能有空白。'],
+  ['not specified', '少了需要的選項——例如複製整個資料夾要加 -r。'],
+  // Python
+  ['ModuleNotFoundError', '找不到這個模組——名稱可能拼錯，或這個環境沒有這個套件。'],
+  ['IndentationError', '縮排錯誤——每行開頭的空格數要一致，冒號的下一行要往右縮排。'],
+  ['unexpected indent', '多了不該有的縮排——這一行開頭的空格要拿掉。'],
+  ['expected an indented block', '這裡需要縮排——冒號（:）的下一行要往右空 4 格。'],
+  ['invalid syntax', '語法不對——這一行電腦看不懂，檢查符號、引號和冒號。'],
+  ['unterminated string', '字串的引號沒有收尾——檢查左右引號有沒有成對。'],
+  ['SyntaxError', '語法錯誤——符號、引號或冒號可能打錯或漏掉。'],
+  ['NameError', '名稱錯誤——用到了還沒定義的名字，或名字拼錯、大小寫不同。'],
+  ['is not defined', '這個名字還沒定義——要先建立（指定值）才能用，或檢查有沒有拼錯。'],
+  ['list index out of range', '位置超過清單長度——你要的那個位置不存在（記得從 0 開始數）。'],
+  ['IndexError', '索引超出範圍——拿了清單裡不存在的位置。'],
+  ['KeyError', '字典裡沒有這個鍵（key）。'],
+  ['ZeroDivisionError', '不能除以 0。'],
+  ['division by zero', '不能除以 0。'],
+  ['TypeError', '型別錯誤——把不同種類的資料硬湊在一起，例如文字和數字相加。'],
+  ['ValueError', '值不對——例如想把 "abc" 這種不是數字的文字轉成數字。'],
+  ['AttributeError', '這個東西沒有你用的那個屬性或方法——可能名字拼錯了。'],
+  // SQL
+  ['no such table', '沒有這張資料表——名稱拼錯，或大小寫/單複數不同。可按「查看資料表」看有哪些表。'],
+  ['no such column', '沒有這個欄位——欄位名稱拼錯，或那張表裡沒有這一欄。'],
+  ['ambiguous column name', '欄位名稱不明確——兩張表都有這個欄位，要寫成「表名.欄位」指明。'],
+  ['UNIQUE constraint failed', '這個值重複了——違反「不可重複」的規定（例如主鍵、id）。'],
+  ['NOT NULL constraint failed', '這個欄位不能留空白。'],
+  ['datatype mismatch', '資料型別不符——放進去的資料種類和欄位要求的不一樣。'],
+  ['syntax error', 'SQL 語法錯誤——關鍵字、逗號或括號可能打錯；訊息裡的 near "…" 會指出大概在哪個字附近。'],
+];

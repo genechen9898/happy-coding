@@ -12,7 +12,7 @@ import { PowerShell } from './ps-shell.js';
 import { cheer, closest } from './feedback.js';
 import { kidTips, glossary } from './courses/kid.js';
 import { plain, extraRows } from './courses/plain.js';
-import { coreDict } from './dict.js';
+import { coreDict, messages as msgDict } from './dict.js';
 
 // 防止網站被別人用 iframe 嵌入，誘騙學生點擊（點擊劫持）
 if (window.top !== window.self) {
@@ -1155,8 +1155,29 @@ function dictIndex() {
   }
   // 名詞小辭典（中文概念）
   for (const [term, exp] of Object.entries(glossary)) out.push({ en: '', zh: term, note: exp, tag: '詞彙' });
+  // 回傳訊息／錯誤訊息
+  for (const [en, zh] of msgDict) out.push({ en, zh, note: '', tag: '訊息' });
   DICT_INDEX = out;
   return out;
+}
+
+// 掃描一段輸出文字，找出裡面可翻譯的英文訊息
+function translateMessages(text) {
+  if (!text) return [];
+  const low = text.toLowerCase();
+  const found = [], seen = new Set();
+  for (const [en, zh] of msgDict) {
+    if (low.includes(en.toLowerCase()) && !seen.has(zh)) {
+      seen.add(zh); found.push({ en, zh });
+      if (found.length >= 4) break;
+    }
+  }
+  return found;
+}
+
+function msgTransHtml(matches) {
+  if (!matches.length) return '';
+  return `<div class="msg-trans"><div class="msg-trans-head">💬 這段訊息的意思</div>${matches.map(m => `<div class="msg-row"><code>${esc(m.en)}</code><span>${esc(m.zh)}</span></div>`).join('')}</div>`;
 }
 
 function lookupTerm(query, curLang) {
@@ -1247,7 +1268,8 @@ function renderPractice(lang) {
         <div class="term-line"><span class="term-prompt" id="termPrompt"></span><input class="term-input" id="termInput" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="輸入指令"></div>
       </div>
     </div>
-    <p class="muted">自由練習：這裡不會檢查對錯，放心亂試。↑ ↓ 叫出打過的指令，Tab 自動補完檔名。按「重設」檔案就回到一開始的樣子。</p>`;
+    <div id="termMsg"></div>
+    <p class="muted">自由練習：這裡不會檢查對錯，放心亂試。↑ ↓ 叫出打過的指令，Tab 自動補完檔名。按「重設」檔案就回到一開始的樣子。遇到英文訊息會自動幫你翻成中文。</p>`;
   } else {
     work = `
     <div class="editor-wrap">
@@ -1358,7 +1380,8 @@ function setupPracticeEditor(cur) {
     btn.disabled = false;
     status.textContent = '';
     $('#pracOutCard').hidden = false;
-    $('#pracOut').innerHTML = outputHtml(items);
+    const scanText = items.map(d => d.text || '').join('\n');
+    $('#pracOut').innerHTML = outputHtml(items) + msgTransHtml(translateMessages(scanText));
     $('#pracOutCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   $('#pracRun').onclick = run;
@@ -1368,11 +1391,11 @@ function setupPracticeEditor(cur) {
 function setupPracticeTerminal(runner) {
   const ShellClass = TERM_SHELL[runner];
   const intro = TERM_INTRO[runner];
-  const out = $('#termOut'), input = $('#termInput'), promptEl = $('#termPrompt'), body = $('#termBody');
+  const out = $('#termOut'), input = $('#termInput'), promptEl = $('#termPrompt'), body = $('#termBody'), msg = $('#termMsg');
   const hist = [];
   let hIdx = 0, sh;
   const write = (text) => { out.textContent += text; body.scrollTop = body.scrollHeight; };
-  const start = () => { sh = new ShellClass(); sh.history = []; out.textContent = intro; promptEl.textContent = sh.prompt(); };
+  const start = () => { sh = new ShellClass(); sh.history = []; out.textContent = intro; promptEl.textContent = sh.prompt(); if (msg) msg.innerHTML = ''; };
   start();
   body.addEventListener('click', () => { if (!getSelection().toString()) input.focus(); });
   $('#termReset').onclick = () => { start(); input.focus(); toast('已重設，檔案恢復成一開始的樣子'); };
@@ -1388,6 +1411,7 @@ function setupPracticeTerminal(runner) {
       if (line.trim()) write('\n');
       promptEl.textContent = sh.prompt();
       body.scrollTop = body.scrollHeight;
+      if (msg) msg.innerHTML = r.clear ? '' : msgTransHtml(translateMessages(r.output || ''));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       if (hIdx > 0) { hIdx--; input.value = hist[hIdx]; }
