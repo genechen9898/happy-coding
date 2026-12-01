@@ -278,6 +278,25 @@ code, kbd {
 .prac-work { display: flex; flex-direction: column; gap: 14px; }
 .prac-work .editor { min-height: 180px; }
 
+/* 查詢・翻譯器 */
+.dict-box { display: flex; flex-direction: column; gap: 10px; }
+.dict-head b { font-size: 1.02rem; }
+.dict-head small { display: block; margin-top: 3px; color: var(--muted); font-size: .82rem; line-height: 1.55; }
+.dict-input {
+  width: 100%; min-height: var(--tap); padding: 12px 16px; border: 2px solid var(--surface-2);
+  border-radius: var(--radius-md); background: var(--surface-2); color: var(--ink);
+  font-family: inherit; font-size: 1rem; box-shadow: var(--clay-dent);
+}
+.dict-input:focus { outline: none; border-color: var(--accent); }
+.dict-results { display: flex; flex-direction: column; gap: 8px; }
+.dict-hint { color: var(--muted); font-size: .88rem; margin: 2px 0; }
+.dict-item { padding: 10px 14px; border-radius: var(--radius-md); background: var(--surface-2); box-shadow: var(--clay-dent); }
+.dict-term { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.dict-term b { font-family: var(--font-mono); font-size: 1rem; color: var(--accent-deep); }
+.dict-zh { font-weight: 700; color: var(--ink); }
+.dict-tag { margin-left: auto; font-size: .72rem; color: var(--muted); background: var(--surface); padding: 2px 10px; border-radius: 999px; box-shadow: var(--clay-sm); }
+.dict-note { margin: 6px 0 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.6; }
+
 .bar { height: 18px; background: var(--surface-2); border-radius: 999px; overflow: hidden; box-shadow: var(--clay-dent); padding: 3px; }
 .bar > i { display: block; height: 100%; min-width: 12px; border-radius: 999px; background: var(--surface); box-shadow: var(--clay-sm); }
 .course-card .meta { color: var(--ink-soft); font-size: .9rem; display: flex; justify-content: space-between; }

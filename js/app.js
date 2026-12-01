@@ -12,6 +12,7 @@ import { PowerShell } from './ps-shell.js';
 import { cheer, closest } from './feedback.js';
 import { kidTips, glossary } from './courses/kid.js';
 import { plain, extraRows } from './courses/plain.js';
+import { coreDict } from './dict.js';
 
 // 防止網站被別人用 iframe 嵌入，誘騙學生點擊（點擊劫持）
 if (window.top !== window.self) {
@@ -1140,6 +1141,89 @@ function setupEditor(course, lv, key, onPass) {
   $('#runBtn').onclick = run;
 }
 
+/* ---------------- 查詢・翻譯字典 ---------------- */
+const TAG_OF = { python: 'Python', sql: 'SQL', cmd: 'cmd', linux: 'linux', ps: 'ps' };
+let DICT_INDEX = null;
+function dictIndex() {
+  if (DICT_INDEX) return DICT_INDEX;
+  const out = coreDict.map(d => ({ en: d.en, zh: d.zh, note: d.note, tag: d.tag }));
+  // 五門課的語法定義（鍵常含英文，如「資料表 table」「SELECT *」「tasklist」）
+  for (const [lang, rows] of Object.entries(plain)) {
+    for (const [k, v] of Object.entries(rows)) {
+      out.push({ en: k, zh: Array.isArray(v) ? v[0] : v, note: Array.isArray(v) ? (v[1] || '') : '', tag: TAG_OF[lang] || lang });
+    }
+  }
+  // 名詞小辭典（中文概念）
+  for (const [term, exp] of Object.entries(glossary)) out.push({ en: '', zh: term, note: exp, tag: '詞彙' });
+  DICT_INDEX = out;
+  return out;
+}
+
+function lookupTerm(query, curLang) {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const curTag = TAG_OF[curLang];
+  const scored = [];
+  for (const e of dictIndex()) {
+    const en = (e.en || '').toLowerCase();
+    let score = 0;
+    if (en && en === q) score = 100;
+    else if (en && en.startsWith(q)) score = 80;
+    else if (en && en.includes(q)) score = 60;
+    else if ((e.zh || '').toLowerCase().includes(q)) score = 50;
+    else if ((e.note || '').toLowerCase().includes(q)) score = 25;
+    if (!score) continue;
+    if (curTag && e.tag === curTag) score += 8;
+    scored.push({ e, score });
+  }
+  scored.sort((a, b) => b.score - a.score || (a.e.en || a.e.zh).length - (b.e.en || b.e.zh).length);
+  const seen = new Set(), uniq = [];
+  for (const r of scored) {
+    const id = (r.e.en || '') + '|' + r.e.zh;
+    if (seen.has(id)) continue;
+    seen.add(id); uniq.push(r.e);
+    if (uniq.length >= 15) break;
+  }
+  return uniq;
+}
+
+function dictBoxHtml() {
+  return `
+  <section class="card dict-box">
+    <div class="dict-head"><b>🔎 查詢・翻譯</b><small>看不懂的字打進來（中文、英文都行），或在上面用滑鼠「點兩下」某個字，就會自動查。</small></div>
+    <input id="dictInput" class="dict-input" placeholder="例如：print、SELECT、chmod、檔案、迴圈…" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="查詢字詞">
+    <div id="dictResults" class="dict-results"></div>
+  </section>`;
+}
+
+function setupDict(curLang) {
+  const input = $('#dictInput'), box = $('#dictResults');
+  if (!input) return;
+  const render = () => {
+    const q = input.value.trim();
+    if (!q) { box.innerHTML = '<p class="dict-hint">打一個字看看——例如 print、SELECT、chmod，或中文「刪除」「迴圈」。</p>'; return; }
+    const items = lookupTerm(input.value, curLang);
+    if (!items.length) { box.innerHTML = `<p class="dict-hint">字典裡還沒有「${esc(q)}」。試試看拆成更短的字，或換個說法。</p>`; return; }
+    box.innerHTML = items.map(e => `
+      <div class="dict-item">
+        <div class="dict-term">${e.en ? `<b>${esc(e.en)}</b>` : ''}<span class="dict-zh">${esc(e.zh)}</span><span class="dict-tag">${esc(e.tag)}</span></div>
+        ${e.note ? `<p class="dict-note">${esc(e.note)}</p>` : ''}
+      </div>`).join('');
+  };
+  input.addEventListener('input', render);
+  render();
+  const lookupSelection = (text) => {
+    const w = (text || '').trim().replace(/[^0-9A-Za-z一-鿿\-*]/g, '');
+    if (!w) return;
+    input.value = w; render();
+    document.querySelector('.dict-box')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+  const ed = $('#pracEditor');
+  if (ed) ed.addEventListener('dblclick', () => lookupSelection(ed.value.substring(ed.selectionStart, ed.selectionEnd)));
+  const termOut = $('#termOut');
+  if (termOut) termOut.addEventListener('dblclick', () => lookupSelection(getSelection().toString()));
+}
+
 /* ---------------- 練習區（自由練習，不綁關卡） ---------------- */
 function renderPractice(lang) {
   const cur = PRACTICE_LANGS.find(l => l.id === lang) || PRACTICE_LANGS[0];
@@ -1193,10 +1277,12 @@ function renderPractice(lang) {
       </div>
       <nav class="prac-chips" aria-label="選擇練習語言">${chips}</nav>
       <div class="prac-work">${work}</div>
+      ${dictBoxHtml()}
     </div>`;
   window.scrollTo(0, 0);
   if (cur.kind === 'term') setupPracticeTerminal(cur.runner);
   else setupPracticeEditor(cur);
+  setupDict(cur.id);
 }
 
 function setupPracticeEditor(cur) {
