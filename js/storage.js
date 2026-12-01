@@ -41,7 +41,7 @@ export function normalizeId(raw) {
 
 // 雲端文件「知道 ID 就能寫入」，所以讀進來的資料一律當作不可信：
 // 只留下認得的欄位、限制型別與長度，避免被塞入惡意內容或超大資料。
-const KEY_RE = /^(python|sql|cmd):\d{1,2}-\d{1,2}$/;
+const KEY_RE = /^(python|sql|cmd|linux|ps):\d{1,2}-\d{1,2}$|^practice:(python|sql|cmd|linux|ps)$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const LIMITS = { name: 20, code: 20000, keys: 400 };
 

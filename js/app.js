@@ -30,6 +30,15 @@ const TERM_INTRO = {
   ps: '快樂學程式 PowerShell（練習用模擬環境）\n指令是「動詞-名詞」，用 Get-Help 指令 看說明。\n\n',
 };
 const SYNTAX = { python: pySyntax, sql: sqlSyntax };
+
+// 練習區：五種語言各一個自由練習器（不綁關卡、不算分）
+const PRACTICE_LANGS = [
+  { id: 'python', name: 'Python', kind: 'editor', starter: '# 練習區：自由打 Python，想試什麼都可以\nprint("Hello, Python!")\n' },
+  { id: 'sql', name: 'SQL', kind: 'editor', starter: "-- 練習區：自由打 SQL（資料表和課程裡一樣）\n-- 按「查看資料表」看有哪些表\nSELECT name FROM sqlite_master WHERE type='table';\n" },
+  { id: 'cmd', name: '命令提示字元', kind: 'term', runner: 'cmd' },
+  { id: 'linux', name: 'Linux', kind: 'term', runner: 'linux' },
+  { id: 'ps', name: 'PowerShell', kind: 'term', runner: 'ps' },
+];
 const RANKS = ['程式新手', '見習生', '小工匠', '程式玩家', '程式高手', '程式大師', '傳奇工程師'];
 
 // 圓胖的線條圖示（顏色跟著 currentColor）
@@ -422,9 +431,26 @@ function renderHome() {
         <div class="stat"><b>${streakDays()} 🔥</b><span>連續天數</span></div>
       </div>
     </div>
+    ${modeChoiceHtml()}
     ${guideHtml()}
-    <div class="course-cards">${cards}</div>
+    <div class="course-cards" id="courseCards">${cards}</div>
     <section class="badges"><h3>章節徽章</h3><div class="badge-grid">${badges}</div></section>`;
+  $('#goLearn')?.addEventListener('click', () => $('#courseCards')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+}
+
+// 首頁一開始的兩種入口：照關卡循序學，或直接到練習區自由試
+function modeChoiceHtml() {
+  return `
+  <section class="mode-choice">
+    <button type="button" class="mode-card learn" id="goLearn">
+      <span class="mode-ico" aria-hidden="true">📚</span>
+      <div><b>單元學習</b><small>照章節關卡一步步學，有講解、測驗、徽章</small></div>
+    </button>
+    <a class="mode-card practice" href="#/practice">
+      <span class="mode-ico" aria-hidden="true">🧪</span>
+      <div><b>練習區</b><small>不綁關卡、不算分，隨時進來自由動手試</small></div>
+    </a>
+  </section>`;
 }
 
 // 首頁的「學習指引」：幫學生看懂五門課怎麼選、怎麼循序學
@@ -1114,10 +1140,202 @@ function setupEditor(course, lv, key, onPass) {
   $('#runBtn').onclick = run;
 }
 
+/* ---------------- 練習區（自由練習，不綁關卡） ---------------- */
+function renderPractice(lang) {
+  const cur = PRACTICE_LANGS.find(l => l.id === lang) || PRACTICE_LANGS[0];
+  updateTopbar(null);
+  document.body.classList.toggle('course-sql', cur.id === 'sql');
+  document.body.classList.toggle('course-cmd', cur.id === 'cmd');
+  document.body.classList.toggle('course-linux', cur.id === 'linux');
+  document.body.classList.toggle('course-ps', cur.id === 'ps');
+  document.querySelector('.course-tabs a[data-course="practice"]')?.classList.add('active');
+
+  const chips = PRACTICE_LANGS.map(l =>
+    `<a class="prac-chip ${l.id} ${l.id === cur.id ? 'active' : ''}" href="#/practice/${l.id}">${esc(l.name)}</a>`).join('');
+
+  let work;
+  if (cur.kind === 'term') {
+    work = `
+    <div class="terminal" id="term">
+      <div class="term-bar"><span>${TERM_TITLE[cur.runner]}</span><span class="spacer"></span><button class="btn ghost small" id="termReset" type="button">重設</button></div>
+      <div class="term-body" id="termBody">
+        <pre class="term-out" id="termOut"></pre>
+        <div class="term-line"><span class="term-prompt" id="termPrompt"></span><input class="term-input" id="termInput" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="輸入指令"></div>
+      </div>
+    </div>
+    <p class="muted">自由練習：這裡不會檢查對錯，放心亂試。↑ ↓ 叫出打過的指令，Tab 自動補完檔名。按「重設」檔案就回到一開始的樣子。</p>`;
+  } else {
+    work = `
+    <div class="editor-wrap">
+      <div class="editor-bar"><span>${esc(cur.name)}・自由練習</span><span class="spacer"></span>
+        <button class="btn ghost small" id="pracReset" type="button">重設</button>
+      </div>
+      <textarea class="editor" id="pracEditor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="程式編輯器"></textarea>
+    </div>
+    <div class="runbar">
+      <button class="btn" id="pracRun" type="button">▶ 執行</button>
+      ${cur.id === 'sql' ? '<button class="btn ghost small" id="pracSchema" type="button">查看資料表</button>' : ''}
+      <span class="hint-kbd">Ctrl + Enter 也可以執行</span>
+      <span class="loading" id="pracStatus"></span>
+    </div>
+    ${cur.id === 'sql' ? '<section class="card" id="pracSchemaCard" hidden></section>' : ''}
+    <section class="card" id="pracOutCard" hidden><h3>執行結果</h3><div id="pracOut"></div></section>`;
+  }
+
+  $('#app').innerHTML = `
+    <div class="practice">
+      <div class="prac-head">
+        <div>
+          <h1>🧪 練習區</h1>
+          <p class="muted">自由動手試，不綁關卡、不算分。隨時進來玩，想重來就按「重設」。</p>
+        </div>
+        <a class="btn ghost" href="#/">← 回首頁</a>
+      </div>
+      <nav class="prac-chips" aria-label="選擇練習語言">${chips}</nav>
+      <div class="prac-work">${work}</div>
+    </div>`;
+  window.scrollTo(0, 0);
+  if (cur.kind === 'term') setupPracticeTerminal(cur.runner);
+  else setupPracticeEditor(cur);
+}
+
+function setupPracticeEditor(cur) {
+  const editor = $('#pracEditor');
+  const key = `practice:${cur.id}`;
+  const starter = cur.starter || '';
+  editor.value = profile.code?.[key] ?? starter;
+  let codeTimer = null;
+  editor.addEventListener('input', () => {
+    clearTimeout(codeTimer);
+    const owner = profile;
+    codeTimer = setTimeout(() => { if (profile !== owner) return; profile.code[key] = editor.value; save(); }, 800);
+  });
+  editor.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); run(); return; }
+    if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '    '); }
+    else if (e.key === 'Enter') {
+      const before = editor.value.slice(0, editor.selectionStart);
+      const line = before.split('\n').pop();
+      let indent = line.match(/^\s*/)[0];
+      if (cur.id === 'python' && /:\s*(#.*)?$/.test(line)) indent += '    ';
+      e.preventDefault();
+      document.execCommand('insertText', false, '\n' + indent);
+    }
+  });
+  $('#pracReset').onclick = async () => {
+    if (editor.value !== starter && !await askConfirm('重設練習', '要清掉現在打的內容，回到一開始的樣子嗎？', '重設')) return;
+    editor.value = starter;
+    profile.code[key] = starter; save();
+    $('#pracOutCard').hidden = true;
+    editor.focus();
+  };
+  if ($('#pracSchema')) {
+    $('#pracSchema').onclick = async () => {
+      const card = $('#pracSchemaCard');
+      if (!card.hidden) { card.hidden = true; return; }
+      card.hidden = false;
+      card.innerHTML = '<p class="loading">載入中…</p>';
+      const info = await schemaInfo();
+      const rows = info.map(t => `<tr><td><code>${esc(t.table)}</code></td><td>${esc(t.count)}</td><td>${t.cols.map(c => `${esc(c[0])} <span class="muted">${esc(c[1])}</span>`).join('、')}</td></tr>`).join('');
+      card.innerHTML = `<h3>練習資料庫的資料表</h3><div class="table-wrap"><table class="grid"><thead><tr><th>資料表</th><th>列數</th><th>欄位（型別）</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    };
+  }
+
+  let running = false;
+  async function run() {
+    if (running) return;
+    running = true;
+    const btn = $('#pracRun'), status = $('#pracStatus');
+    btn.disabled = true;
+    profile.code[key] = editor.value; save();
+    status.textContent = cur.id === 'python' ? '準備 Python 環境中（第一次需要 10～30 秒）…' : '執行中…';
+    let items;
+    try {
+      if (cur.id === 'python') {
+        const r = await runPythonFree(editor.value, s => { if (s === 'running') status.textContent = '執行中…'; });
+        items = [
+          ...(r.out ? [{ kind: 'text', text: r.out }] : []),
+          ...(r.err ? [{ kind: 'error', text: r.err }] : []),
+          ...r.images.map(b => ({ kind: 'image', src: 'data:image/png;base64,' + b })),
+        ];
+        if (!items.length) items = [{ kind: 'text', text: '（執行成功，沒有輸出）' }];
+      } else {
+        const r = await runSqlFree(editor.value);
+        items = r.results.map(set => ({ kind: 'table', set }));
+        if (r.error) items.push({ kind: 'error', text: r.error });
+        if (!items.length && !r.error) items = [{ kind: 'text', text: '執行成功（這段 SQL 沒有回傳資料列）。' }];
+      }
+    } catch (e) {
+      items = [{ kind: 'error', text: String(e.message || e) }];
+    }
+    running = false;
+    btn.disabled = false;
+    status.textContent = '';
+    $('#pracOutCard').hidden = false;
+    $('#pracOut').innerHTML = outputHtml(items);
+    $('#pracOutCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  $('#pracRun').onclick = run;
+  editor.focus();
+}
+
+function setupPracticeTerminal(runner) {
+  const ShellClass = TERM_SHELL[runner];
+  const intro = TERM_INTRO[runner];
+  const out = $('#termOut'), input = $('#termInput'), promptEl = $('#termPrompt'), body = $('#termBody');
+  const hist = [];
+  let hIdx = 0, sh;
+  const write = (text) => { out.textContent += text; body.scrollTop = body.scrollHeight; };
+  const start = () => { sh = new ShellClass(); sh.history = []; out.textContent = intro; promptEl.textContent = sh.prompt(); };
+  start();
+  body.addEventListener('click', () => { if (!getSelection().toString()) input.focus(); });
+  $('#termReset').onclick = () => { start(); input.focus(); toast('已重設，檔案恢復成一開始的樣子'); };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const line = input.value;
+      input.value = '';
+      write(sh.prompt() + line + '\n');
+      if (line.trim()) { hist.push(line); hIdx = hist.length; }
+      const r = sh.run(line);
+      if (r.clear) out.textContent = '';
+      else if (r.output) write(r.output + '\n');
+      if (line.trim()) write('\n');
+      promptEl.textContent = sh.prompt();
+      body.scrollTop = body.scrollHeight;
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (hIdx > 0) { hIdx--; input.value = hist[hIdx]; }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (hIdx < hist.length - 1) { hIdx++; input.value = hist[hIdx]; } else { hIdx = hist.length; input.value = ''; }
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      const m = input.value.match(/^(.*?)("?)([^\s"]*)$/);
+      if (!m) return;
+      const opts = sh.completions(m[3]);
+      if (opts.length === 1) {
+        const v = opts[0];
+        input.value = m[1] + (/\s/.test(v) ? `"${v}"` : v);
+      } else if (opts.length > 1) {
+        write(sh.prompt() + input.value + '\n' + opts.join('    ') + '\n\n');
+      }
+    } else if (e.key.toLowerCase() === 'l' && e.ctrlKey) {
+      e.preventDefault(); out.textContent = '';
+    }
+  });
+  input.focus();
+}
+
 /* ---------------- 路由 ---------------- */
 function route() {
   if (!profile) return;
   const [, courseId, no] = location.hash.replace(/^#\/?/, '#/').split('/');
+  if (courseId === 'practice') {
+    const lang = no ? decodeURIComponent(no) : 'python';
+    renderPractice(lang);
+    if (lang === 'python') warmupPython(); else if (lang === 'sql') warmupSql();
+    return;
+  }
   const course = COURSES[courseId];
   if (!course) { renderHome(); return; }
   if (!no) { location.replace(`#/${course.id}/${nextLevel(course).no}`); return; }

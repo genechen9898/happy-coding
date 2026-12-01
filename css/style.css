@@ -237,6 +237,47 @@ code, kbd {
 .path-note { color: var(--muted); font-size: .86rem; }
 .path-tip { margin: 10px 0 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.7; }
 
+/* ---------- 首頁兩種入口：單元學習／練習區 ---------- */
+.mode-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+.mode-card {
+  display: flex; align-items: center; gap: 14px; text-align: left; padding: 18px 20px; border: 0;
+  border-radius: var(--radius); box-shadow: var(--clay-sm); text-decoration: none; color: var(--ink);
+  cursor: pointer; font: inherit; transition: transform .12s ease;
+}
+.mode-card:hover { transform: translateY(-2px); }
+.mode-card:active { box-shadow: var(--clay-pressed); }
+.mode-card.learn { background: var(--butter); color: var(--butter-deep); }
+.mode-card.practice { background: var(--mint); color: var(--mint-deep); }
+.mode-card .mode-ico {
+  display: grid; place-items: center; width: 52px; height: 52px; flex: none;
+  border-radius: 18px; background: var(--surface); box-shadow: var(--clay-sm); font-size: 1.5rem;
+}
+.mode-card b { display: block; font-size: 1.12rem; }
+.mode-card small { display: block; margin-top: 3px; color: var(--ink-soft); font-size: .84rem; line-height: 1.5; }
+
+.course-tabs a.nav-practice { color: var(--mint-deep); font-weight: 700; }
+.course-tabs a.active.nav-practice { background: var(--mint); color: var(--mint-deep); }
+
+/* ---------- 練習區頁面 ---------- */
+.practice { display: flex; flex-direction: column; gap: 16px; }
+.prac-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.prac-head h1 { margin: 0; }
+.prac-head p { margin: 4px 0 0; }
+.prac-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; background: var(--surface); border-radius: var(--radius); }
+.prac-chip {
+  padding: 8px 16px; border-radius: 999px; text-decoration: none; color: var(--muted);
+  font-weight: 700; min-height: var(--tap); display: inline-flex; align-items: center; transition: transform .12s ease;
+}
+.prac-chip:hover { transform: translateY(-1px); }
+.prac-chip.active { box-shadow: var(--clay-sm); }
+.prac-chip.active.python { background: var(--butter); color: var(--butter-deep); }
+.prac-chip.active.sql { background: var(--sky); color: var(--sky-deep); }
+.prac-chip.active.cmd { background: var(--mint); color: var(--mint-deep); }
+.prac-chip.active.linux { background: var(--rose); color: var(--rose-deep); }
+.prac-chip.active.ps { background: var(--teal); color: var(--teal-deep); }
+.prac-work { display: flex; flex-direction: column; gap: 14px; }
+.prac-work .editor { min-height: 180px; }
+
 .bar { height: 18px; background: var(--surface-2); border-radius: 999px; overflow: hidden; box-shadow: var(--clay-dent); padding: 3px; }
 .bar > i { display: block; height: 100%; min-width: 12px; border-radius: 999px; background: var(--surface); box-shadow: var(--clay-sm); }
 .course-card .meta { color: var(--ink-soft); font-size: .9rem; display: flex; justify-content: space-between; }
